@@ -18,12 +18,14 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
-    private static final int GREEN = Color.rgb(0, 125, 62);
-    private static final int DARK = Color.rgb(0, 76, 43);
-    private static final int DEEP = Color.rgb(0, 57, 34);
-    private static final int YELLOW = Color.rgb(255, 211, 55);
-    private static final int BG = Color.rgb(246, 249, 243);
-    private static final int MUTED = Color.rgb(105, 117, 108);
+    private static final int GREEN = Color.rgb(19, 112, 78);
+    private static final int DARK = Color.rgb(19, 55, 43);
+    private static final int DEEP = Color.rgb(12, 42, 33);
+    private static final int YELLOW = Color.rgb(238, 190, 76);
+    private static final int BG = Color.rgb(244, 247, 242);
+    private static final int MUTED = Color.rgb(111, 125, 116);
+    private static final int LINE = Color.rgb(229, 235, 228);
+    private static final int SOFT_GREEN = Color.rgb(231, 241, 234);
     private LinearLayout root, body;
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
@@ -270,16 +272,16 @@ currentPage = page;
 
     private void tile(LinearLayout parent, String heading, String sub, String glyph, Runnable action) {
         LinearLayout c = column();
-        c.setPadding(dp(15), dp(14), dp(12), dp(14));
-        c.setBackground(outline(Color.WHITE, 18, Color.rgb(235, 240, 232)));
-        c.setElevation(dp(2));
+        c.setPadding(dp(16), dp(15), dp(14), dp(15));
+        c.setBackground(outline(Color.WHITE, 20, LINE));
+        c.setElevation(dp(3));
         TextView ic = text(glyph, 27, GREEN, true);
         c.addView(ic);
         TextView h = text(heading, 14, DARK, true);
         h.setPadding(0, dp(5), 0, dp(2));
         c.addView(h);
         c.addView(text(sub, 10, MUTED, false));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(112), 1);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(122), 1);
         p.setMargins(dp(4), dp(5), dp(4), dp(5));
         parent.addView(c, p);
         c.setOnClickListener(v -> action.run());
@@ -287,8 +289,9 @@ currentPage = page;
 
     private void cardText(String s) {
         TextView t = text(s, 14, Color.rgb(54, 64, 56), false);
-        t.setPadding(dp(16), dp(15), dp(16), dp(15));
-        t.setBackground(outline(Color.WHITE, 16, Color.rgb(235, 240, 232)));
+        t.setPadding(dp(17), dp(16), dp(17), dp(16));
+        t.setBackground(outline(Color.WHITE, 18, LINE));
+        t.setLineSpacing(dp(3), 1.05f);
         body.addView(t);
     }
 
