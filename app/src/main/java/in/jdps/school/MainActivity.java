@@ -19,7 +19,7 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
-    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxO0RarSmYTwrC7f_3tiizN_6aYaXhnbN7sAZf6kH8KlaJWS4JvL_J-oDnDfoFSLA3U/exec";
+    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbzjHdOT04WZQ4VC_s3t0McsVXKdnuHhf7sGAJSW7gFnejSYaEGkIAw6_EXGP97bhoI_/exec";
     private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
     private static final int GREEN = Color.rgb(79, 70, 229);
     private static final int DARK = Color.rgb(17, 24, 39);
