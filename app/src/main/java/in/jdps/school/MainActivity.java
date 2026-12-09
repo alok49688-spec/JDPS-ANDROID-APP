@@ -25,7 +25,7 @@ public class MainActivity extends Activity {
     private static final int BG = Color.rgb(246, 247, 251);
     private static final int MUTED = Color.rgb(107, 114, 128);
     private static final int LINE = Color.rgb(229, 231, 239);
-    private static final int SOFT_GREEN = Color.rgb(238,  0, 255);
+    private static final int SOFT_GREEN = Color.rgb(238, 242, 255);
     private LinearLayout root, body;
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
