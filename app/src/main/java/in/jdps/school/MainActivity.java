@@ -369,79 +369,83 @@ private boolean navigatingBack = false;
     private String val(EditText e) { return e.getText().toString().trim(); }
 
     private void admissionPage() {
-        sectionTitle("New admission", "Complete the student and guardian details");
-        cardText("Admissions are submitted to the JDPS Google Sheet. An internet connection is required.");
+        sectionTitle("New admission", "Student registration details");
+        cardText("Registration charge: ₹500. Admission is free of cost. Complete the form and proceed to payment.");
         EditText name = field("Student full name *");
-
-        // DOB uses a calendar picker instead of free text.
         EditText dob = field("Date of birth (select from calendar)");
         dob.setFocusable(false);
         dob.setClickable(true);
         dob.setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.ic_menu_my_calendar, 0);
         dob.setOnClickListener(v -> {
             Calendar today = Calendar.getInstance();
-            Calendar initial = Calendar.getInstance();
-            if (!dob.getText().toString().trim().isEmpty()) {
-                try {
-                    Date parsed = new SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).parse(dob.getText().toString());
-                    if (parsed != null) initial.setTime(parsed);
-                } catch (Exception ignored) {}
-            }
-            DatePickerDialog picker = new DatePickerDialog(this, (view, year, month, day) -> {
-                dob.setText(String.format(Locale.getDefault(), "%02d-%02d-%04d", day, month + 1, year));
-            }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), initial.get(Calendar.DAY_OF_MONTH));
+            DatePickerDialog picker = new DatePickerDialog(this, (view, year, month, day) ->
+                dob.setText(String.format(Locale.getDefault(), "%02d-%02d-%04d", day, month + 1, year)),
+                today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH));
             picker.getDatePicker().setMaxDate(today.getTimeInMillis());
             picker.show();
         });
-
-        // Class is selected from a dropdown so entries stay consistent.
         TextView classLabel = text("Applying for class", 12, MUTED, true);
         classLabel.setPadding(dp(2), 0, 0, dp(6));
         body.addView(classLabel);
         Spinner cls = new Spinner(this);
         String[] classOptions = {"Select class", "Play Group", "Nursery", "LKG", "UKG",
             "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8"};
-        ArrayAdapter<String> classAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, classOptions);
-        classAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        cls.setAdapter(classAdapter);
-        cls.setPadding(dp(12), dp(4), dp(12), dp(4));
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, classOptions);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        cls.setAdapter(adapter);
         cls.setBackground(outline(Color.WHITE, 14, LINE));
-        LinearLayout.LayoutParams classParams = lp(-1, 52);
-        classParams.bottomMargin = dp(10);
-        body.addView(cls, classParams);
-
+        LinearLayout.LayoutParams cp = lp(-1, 52); cp.bottomMargin = dp(10);
+        body.addView(cls, cp);
         EditText father = field("Father's name");
         EditText mother = field("Mother's name");
         EditText mobile = field("Parent mobile number *");
         EditText address = field("Full address");
-        Button save = button("Save admission record");
-        LinearLayout.LayoutParams p = lp(-1, 52); p.topMargin = dp(4);
-        body.addView(save, p);
-        save.setOnClickListener(v -> {
-            if (name.length() == 0 || mobile.length() == 0) {
-                toast("Student name and parent mobile are required");
+        Button submit = button("Continue to payment • ₹500");
+        body.addView(submit, lp(-1, 54));
+        submit.setOnClickListener(v -> {
+            if (name.length() == 0 || mobile.length() == 0 || cls.getSelectedItemPosition() == 0) {
+                toast("Enter student name, mobile number and select class");
                 return;
             }
-            save.setEnabled(false);
             JSONObject record = new JSONObject();
+            String regId = "JDPS-" + System.currentTimeMillis();
             try {
                 record.put("action", "add");
                 record.put("key", SHEETS_API_KEY);
-                record.put("registrationId", "JDPS-" + System.currentTimeMillis());
+                record.put("registrationId", regId);
                 record.put("student", val(name));
                 record.put("dob", val(dob));
-                record.put("class", cls.getSelectedItemPosition() == 0 ? "" : cls.getSelectedItem().toString());
+                record.put("class", cls.getSelectedItem().toString());
                 record.put("father", val(father));
                 record.put("mother", val(mother));
                 record.put("mobile", val(mobile));
                 record.put("address", val(address));
-            } catch (Exception ex) {
-                save.setEnabled(true);
-                toast("Could not prepare admission");
-                return;
-            }
-            postAdmission(record, save);
+                record.put("amount", 500);
+                record.put("paymentStatus", "PENDING");
+                record.put("paymentMode", "");
+            } catch (Exception ex) { toast("Could not prepare registration"); return; }
+            submit.setEnabled(false);
+            postAdmission(record, submit, regId);
         });
+    }
+
+    private void showPaymentOptions(String registrationId, String studentName) {
+        String[] options = {"Pay ₹500 using UPI app", "Pay ₹500 by cash at school"};
+        new AlertDialog.Builder(this).setTitle("Registration payment")
+            .setMessage("Registration charge: ₹500\\nAdmission fee: FREE\\nStudent: " + studentName)
+            .setItems(options, (dialog, which) -> {
+                if (which == 0) launchUpiPayment(registrationId);
+                else toast("Cash selected. Admin can mark PAID after receiving ₹500.");
+            }).setNegativeButton("Later", null).show();
+    }
+
+    private void launchUpiPayment(String registrationId) {
+        String uri = "upi://pay?pa=7079091036@ybl&pn=VIPUL%20KUMAR&am=500&cu=INR&tn=" +
+            Uri.encode("JDPS Registration " + registrationId);
+        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+        Intent chooser = Intent.createChooser(intent, "Choose GPay / PhonePe / Paytm");
+        try { startActivity(chooser); }
+        catch (Exception e) { toast("No UPI app found. Please scan the school QR code."); }
     }
 
     private void noticePage() {
@@ -586,40 +590,21 @@ private boolean navigatingBack = false;
     }
 
     private void adminPage() {
-        sectionTitle("Admin dashboard", "Staff-only school management");
-        SharedPreferences pref = getSharedPreferences(PREF, 0);
-        JSONArray a;
-        try { a = new JSONArray(pref.getString("registrations", "[]")); }
-        catch (Exception e) { a = new JSONArray(); }
-
-        LinearLayout stat = row();
-        statCard(stat, "ADMISSIONS", String.valueOf(a.length()));
-        JSONArray contacts;
-        try { contacts = new JSONArray(pref.getString("parent_numbers", "[]")); }
-        catch (Exception e) { contacts = new JSONArray(); }
-        statCard(stat, "PARENT CONTACTS", String.valueOf(contacts.length()));
-        body.addView(stat);
-
-        Button records = button("View admission records");
-        LinearLayout.LayoutParams p = lp(-1, 50); p.topMargin = dp(12);
-        body.addView(records, p);
+        sectionTitle("Admission Management", "Registered students and payment control");
+        Button records = button("Refresh registered students");
+        body.addView(records, lp(-1, 50));
         records.setOnClickListener(v -> showRecords());
-
+        cardText("Registration charge: ₹500 • Admission: FREE. Mark a student PAID only after confirming the payment in the bank / UPI account or receiving cash.");
         Button school = button("School profile");
-        p = lp(-1, 50); p.topMargin = dp(10);
-        body.addView(school, p);
-        school.setOnClickListener(v -> new AlertDialog.Builder(this)
-            .setTitle("Junior Delhi Public School")
-            .setMessage("Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nPhone: 7033703370\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar")
+        LinearLayout.LayoutParams sp = lp(-1, 48); sp.topMargin = dp(10);
+        body.addView(school, sp);
+        school.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Junior Delhi Public School")
+            .setMessage("Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\\nPhone: 7033703370")
             .setPositiveButton("OK", null).show());
-
         Button logout = button("Logout");
-        p = lp(-1, 50); p.topMargin = dp(10);
-        body.addView(logout, p);
+        LinearLayout.LayoutParams lp = lp(-1, 48); lp.topMargin = dp(10);
+        body.addView(logout, lp);
         logout.setOnClickListener(v -> showLogin());
-
-        sectionTitle("Cloud connectivity", null);
-        cardText("Google Sheets API is configured. Use View admission records to load the latest records from the shared school spreadsheet.");
     }
 
     private void statCard(LinearLayout parent, String label, String value) {
@@ -637,59 +622,149 @@ private boolean navigatingBack = false;
     }
 
     private void showRecords() {
-        Toast.makeText(this, "Loading records from Google Sheets...", Toast.LENGTH_SHORT).show();
+        toast("Loading registered students...");
         new Thread(() -> {
             try {
-                String url = SHEETS_API_URL + "?action=list&key=" +
-                    java.net.URLEncoder.encode(SHEETS_API_KEY, "UTF-8");
+                String url = SHEETS_API_URL + "?action=list&key=" + URLEncoder.encode(SHEETS_API_KEY, "UTF-8");
                 JSONObject result = new JSONObject(httpRequest(url, null));
-                if (!"success".equals(result.optString("status"))) {
-                    throw new Exception(result.optString("message", "Could not load records"));
-                }
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
                 JSONArray records = result.optJSONArray("records");
                 if (records == null) records = new JSONArray();
                 JSONArray finalRecords = records;
                 runOnUiThread(() -> displayCloudRecords(finalRecords));
-            } catch (Exception ex) {
-                runOnUiThread(() -> toast("Google Sheets error: " + ex.getMessage()));
-            }
+            } catch (Exception ex) { runOnUiThread(() -> toast("Records error: " + ex.getMessage())); }
         }).start();
     }
 
     private void displayCloudRecords(JSONArray records) {
-        StringBuilder s = new StringBuilder();
+        body.removeAllViews();
+        sectionTitle("Registered Students", records.length() + " total records");
+        int paid = 0, pending = 0;
         for (int i = 0; i < records.length(); i++) {
             JSONObject o = records.optJSONObject(i);
-            if (o != null) {
-                s.append(i + 1).append(". ").append(o.optString("student"))
-                    .append(" • ").append(o.optString("class"))
-                    .append("\\nParent: ").append(o.optString("mobile"))
-                    .append("\\nFather: ").append(o.optString("father"))
-                    .append("\\nRegistration ID: ").append(o.optString("registrationId"))
-                    .append("\\n\\n");
+            if (o != null && "PAID".equalsIgnoreCase(o.optString("paymentStatus"))) paid++; else pending++;
+        }
+        LinearLayout stats = row();
+        statCard(stats, "TOTAL", String.valueOf(records.length()));
+        statCard(stats, "PAID", String.valueOf(paid));
+        statCard(stats, "PENDING", String.valueOf(pending));
+        body.addView(stats);
+        for (int i = 0; i < records.length(); i++) {
+            JSONObject o = records.optJSONObject(i);
+            if (o == null) continue;
+            final JSONObject rec = o;
+            String id = o.optString("registrationId");
+            String status = o.optString("paymentStatus", "PENDING");
+            LinearLayout card = column();
+            card.setPadding(dp(15), dp(14), dp(15), dp(14));
+            card.setBackground(outline(Color.WHITE, 17, LINE));
+            LinearLayout.LayoutParams cardLp = lp(-1, -2); cardLp.bottomMargin = dp(10);
+            body.addView(card, cardLp);
+            LinearLayout top = row();
+            top.addView(text(o.optString("student", "Student"), 16, DARK, true),
+                new LinearLayout.LayoutParams(0, -2, 1));
+            TextView badge = text(status.toUpperCase(Locale.ROOT), 10,
+                "PAID".equalsIgnoreCase(status) ? Color.rgb(22, 130, 75) : Color.rgb(180, 110, 20), true);
+            badge.setPadding(dp(9), dp(5), dp(9), dp(5));
+            badge.setBackground(shape("PAID".equalsIgnoreCase(status) ? Color.rgb(225, 247, 235) : Color.rgb(255, 244, 220), 20));
+            top.addView(badge); card.addView(top);
+            card.addView(text(o.optString("class") + "  •  " + o.optString("dob"), 12, MUTED, false));
+            card.addView(text("Parent: " + o.optString("mobile") + "\\nReg. ID: " + id, 12, MUTED, false));
+            card.addView(text("Registration charge: ₹500  •  Mode: " + o.optString("paymentMode", "—"), 12, DARK, true));
+            if ("PAID".equalsIgnoreCase(status)) {
+                Button slip = button("Generate / Share receipt");
+                LinearLayout.LayoutParams bp = lp(-1, 44); bp.topMargin = dp(8);
+                card.addView(slip, bp);
+                slip.setOnClickListener(v -> shareReceipt(rec));
+            } else {
+                LinearLayout actions = row();
+                Button mark = button("Mark as PAID");
+                Button cash = button("Paid by Cash");
+                LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(44), 1);
+                ap.topMargin = dp(8); ap.rightMargin = dp(5); actions.addView(mark, ap);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(44), 1);
+                cp.topMargin = dp(8); cp.leftMargin = dp(5); actions.addView(cash, cp);
+                card.addView(actions);
+                mark.setOnClickListener(v -> markRecordPaid(id, "UPI"));
+                cash.setOnClickListener(v -> markRecordPaid(id, "CASH"));
             }
         }
-        new AlertDialog.Builder(this).setTitle("Google Sheets admission records (" + records.length() + ")")
-            .setMessage(s.length() == 0 ? "No records in Google Sheet yet" : s.toString())
-            .setPositiveButton("Close", null).show();
     }
 
-    private void postAdmission(JSONObject record, Button saveButton) {
+    private void markRecordPaid(String registrationId, String mode) {
+        new AlertDialog.Builder(this).setTitle("Confirm payment")
+            .setMessage("Confirm that ₹500 has actually been received by " + mode + "?")
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Confirm PAID", (d, w) -> {
+                JSONObject data = new JSONObject();
+                try {
+                    data.put("action", "updatePayment");
+                    data.put("key", SHEETS_API_KEY);
+                    data.put("registrationId", registrationId);
+                    data.put("paymentStatus", "PAID");
+                    data.put("paymentMode", mode);
+                    data.put("amount", 500);
+                } catch (Exception ignored) {}
+                new Thread(() -> {
+                    try {
+                        JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, data.toString()));
+                        if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Update failed"));
+                        runOnUiThread(() -> {
+                            toast("Payment marked PAID. Receipt is ready.");
+                            showRecords();
+                        });
+                    } catch (Exception ex) {
+                        runOnUiThread(() -> toast("Could not update payment: " + ex.getMessage() + ". Apps Script updatePayment action must be enabled."));
+                    }
+                }).start();
+            }).show();
+    }
+
+    private void shareReceipt(JSONObject rec) {
+        String receipt = "JUNIOR DELHI PUBLIC SCHOOL\\nLalganj, Vaishali, Bihar\\nREGISTRATION FEE RECEIPT\\n\\n"
+            + "Registration ID: " + rec.optString("registrationId") + "\\nStudent: " + rec.optString("student")
+            + "\\nClass: " + rec.optString("class") + "\\nDOB: " + rec.optString("dob")
+            + "\\nParent mobile: " + rec.optString("mobile") + "\\nAmount received: ₹500"
+            + "\\nPayment mode: " + rec.optString("paymentMode") + "\\nStatus: PAID"
+            + "\\nDate: " + new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date())
+            + "\\n\\nAdmission is free of cost. This receipt is for registration charge only.";
+        Bitmap bmp = Bitmap.createBitmap(900, 1100, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp); canvas.drawColor(Color.WHITE);
+        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        paint.setColor(GREEN); paint.setTextSize(36); paint.setTypeface(Typeface.DEFAULT_BOLD);
+        canvas.drawText("JUNIOR DELHI PUBLIC SCHOOL", 55, 90, paint);
+        paint.setColor(DARK); paint.setTextSize(30);
+        String[] lines = receipt.split("\\n");
+        int yy = 170;
+        for (String line : lines) {
+            if (!line.isEmpty()) { canvas.drawText(line, 55, yy, paint); yy += 48; }
+            else yy += 20;
+        }
+        try {
+            File f = new File(getCacheDir(), "JDPS-Receipt-" + rec.optString("registrationId") + ".png");
+            try (FileOutputStream out = new FileOutputStream(f)) { bmp.compress(Bitmap.CompressFormat.PNG, 100, out); }
+            Uri uri = FileProvider.getUriForFile(this, "in.jdps.school.fileprovider", f);
+            Intent send = new Intent(Intent.ACTION_SEND); send.setType("image/png");
+            send.putExtra(Intent.EXTRA_STREAM, uri); send.putExtra(Intent.EXTRA_TEXT, receipt);
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Share registration receipt"));
+        } catch (Exception e) { toast("Receipt could not be generated: " + e.getMessage()); }
+    }
+
+    private void postAdmission(JSONObject record, Button saveButton, String registrationId) {
         new Thread(() -> {
             try {
                 JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, record.toString()));
-                if (!"success".equals(result.optString("status"))) {
-                    throw new Exception(result.optString("message", "Admission was not saved"));
-                }
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Admission was not saved"));
                 runOnUiThread(() -> {
                     saveButton.setEnabled(true);
-                    toast("Admission saved to Google Sheets");
-                    showShell("admin");
+                    toast("Registration saved. Choose payment method.");
+                    showPaymentOptions(registrationId, record.optString("student"));
                 });
             } catch (Exception ex) {
                 runOnUiThread(() -> {
                     saveButton.setEnabled(true);
-                    toast("Could not sync admission: " + ex.getMessage());
+                    toast("Could not sync registration: " + ex.getMessage());
                 });
             }
         }).start();
