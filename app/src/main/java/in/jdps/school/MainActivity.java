@@ -242,21 +242,36 @@ private boolean navigatingBack = false;
     }
 
     private void homePage() {
+        TextView eyebrow = text("WELCOME BACK  •  STAFF", 10, GREEN, true);
+        eyebrow.setPadding(dp(2), 0, 0, dp(8));
+        body.addView(eyebrow);
+
         LinearLayout hero = column();
-        hero.setPadding(dp(20), dp(20), dp(20), dp(20));
-        hero.setBackground(shape(DARK, 22));
-        TextView tag = text("GREAT PLACE TO GROW", 11, YELLOW, true);
+        hero.setPadding(dp(21), dp(22), dp(21), dp(22));
+        hero.setBackground(shape(DEEP, 24));
+        TextView tag = text("GREAT PLACE TO GROW", 10, YELLOW, true);
         hero.addView(tag);
-        TextView welcome = text("Welcome to\nJunior Delhi Public School", 27, Color.WHITE, true);
-        welcome.setPadding(0, dp(10), 0, dp(8));
+        TextView welcome = text("Your school,\nyour dashboard.", 28, Color.WHITE, true);
+        welcome.setPadding(0, dp(12), 0, dp(8));
         hero.addView(welcome);
-        hero.addView(text("Jalalpur Road  •  Lalganj  •  Vaishali, Bihar", 12, Color.WHITE, false));
-        TextView established = text("ESTABLISHED 2024  |  CBSE  |  ENGLISH MEDIUM", 10, YELLOW, true);
-        established.setPadding(0, dp(16), 0, 0);
+        hero.addView(text("Everything you need to manage the school day.", 12, Color.rgb(218, 231, 221), false));
+        TextView established = text("CBSE  •  ENGLISH MEDIUM  •  EST. 2024", 9, YELLOW, true);
+        established.setPadding(0, dp(18), 0, 0);
         hero.addView(established);
         body.addView(hero);
 
-        sectionTitle("Quick actions", "Frequently used staff tools");
+        SharedPreferences pref = getSharedPreferences(PREF, 0);
+        int admissions = 0, parents = 0;
+        try { admissions = new JSONArray(pref.getString("registrations", "[]")).length(); } catch (Exception ignored) {}
+        try { parents = new JSONArray(pref.getString("parent_numbers", "[]")).length(); } catch (Exception ignored) {}
+
+        sectionTitle("At a glance", "Your saved records on this device");
+        LinearLayout stats = row();
+        statCard(stats, "ADMISSIONS", String.valueOf(admissions));
+        statCard(stats, "PARENT CONTACTS", String.valueOf(parents));
+        body.addView(stats);
+
+        sectionTitle("Quick actions", "The tools you use most");
         LinearLayout r1 = row();
         tile(r1, "Admission", "Register a student", "＋", () -> showShell("admission"));
         tile(r1, "Create Notice", "Hindi / English", "✎", () -> showShell("notice"));
@@ -266,7 +281,7 @@ private boolean navigatingBack = false;
         tile(r2, "Our Team", "Meet our staff", "★", () -> showShell("staff"));
         body.addView(r2);
 
-        sectionTitle("School information", "Junior Delhi Public School • Lalganj");
+        sectionTitle("School profile", "Junior Delhi Public School • Lalganj");
         cardText("Established: 2024\nBoard: CBSE  •  Medium: English\nClasses: Play Group to Class 8\nAddress: Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar\nContact: 7033703370");
     }
 
