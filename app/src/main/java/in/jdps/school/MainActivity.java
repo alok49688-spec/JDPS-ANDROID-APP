@@ -26,7 +26,8 @@ public class MainActivity extends Activity {
     private static final int MUTED = Color.rgb(105, 117, 108);
     private LinearLayout root, body;
     private String currentPage = "home";
-
+private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
+private boolean navigatingBack = false;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(DEEP);
@@ -154,7 +155,11 @@ public class MainActivity extends Activity {
     }
 
     private void showShell(String page) {
-        currentPage = page;
+       if (!navigatingBack && currentPage != null
+        && !page.equals(currentPage)) {
+    pageHistory.push(currentPage);
+}
+currentPage = page;
         root = column();
         root.setBackgroundColor(BG);
 
@@ -580,7 +585,28 @@ public class MainActivity extends Activity {
     }
 
     private void toast(String s) {
-        Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+    Toast.makeText(this, s, Toast.LENGTH_LONG).show();
+}
+
+@Override
+public void onBackPressed() {
+    if (!pageHistory.isEmpty()) {
+        String previousPage = pageHistory.pop();
+        navigatingBack = true;
+        showShell(previousPage);
+        navigatingBack = false;
+    } else if (!"home".equals(currentPage)) {
+        navigatingBack = true;
+        showShell("home");
+        navigatingBack = false;
+    } else {
+        new AlertDialog.Builder(this)
+            .setTitle("Exit JDPS Staff App?")
+            .setMessage("Do you want to close the app?")
+            .setNegativeButton("Stay", null)
+            .setPositiveButton("Exit", (dialog, which) -> finish())
+            .show();
     }
+}
 }
 
