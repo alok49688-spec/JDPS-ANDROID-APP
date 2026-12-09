@@ -11,6 +11,7 @@ import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import androidx.core.content.FileProvider;
 import java.io.*;
+import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -18,6 +19,8 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
+    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbydtGAl4ZGvdhE1S5WXdR_A9E_GBA004AETC_J6vY1d_1_0ZdtcIVwNGQ9f06i0nj0f/exec";
+    private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
     private static final int GREEN = Color.rgb(79, 70, 229);
     private static final int DARK = Color.rgb(17, 24, 39);
     private static final int DEEP = Color.rgb(24, 31, 54);
@@ -327,7 +330,7 @@ private boolean navigatingBack = false;
 
     private void admissionPage() {
         sectionTitle("New admission", "Complete the student and guardian details");
-        cardText("Records in this version are saved locally on this phone. Cloud sync is not enabled yet.");
+        cardText("Admissions are submitted to the JDPS Google Sheet. An internet connection is required.");
         EditText name = field("Student full name *");
         EditText dob = field("Date of birth");
         EditText cls = field("Applying for class");
@@ -343,19 +346,25 @@ private boolean navigatingBack = false;
                 toast("Student name and parent mobile are required");
                 return;
             }
+            save.setEnabled(false);
+            JSONObject record = new JSONObject();
             try {
-                SharedPreferences pref = getSharedPreferences(PREF, 0);
-                JSONArray a = new JSONArray(pref.getString("registrations", "[]"));
-                JSONObject o = new JSONObject();
-                o.put("student", val(name)); o.put("dob", val(dob)); o.put("class", val(cls));
-                o.put("father", val(father)); o.put("mother", val(mother));
-                o.put("mobile", val(mobile)); o.put("address", val(address));
-                o.put("submitted", new Date().toString());
-                a.put(o);
-                pref.edit().putString("registrations", a.toString()).apply();
-                toast("Admission record saved on this phone");
-                showShell("admin");
-            } catch (Exception e) { toast("Could not save record"); }
+                record.put("action", "add");
+                record.put("key", SHEETS_API_KEY);
+                record.put("registrationId", "JDPS-" + System.currentTimeMillis());
+                record.put("student", val(name));
+                record.put("dob", val(dob));
+                record.put("class", val(cls));
+                record.put("father", val(father));
+                record.put("mother", val(mother));
+                record.put("mobile", val(mobile));
+                record.put("address", val(address));
+            } catch (Exception ex) {
+                save.setEnabled(true);
+                toast("Could not prepare admission");
+                return;
+            }
+            postAdmission(record, save);
         });
     }
 
@@ -557,7 +566,7 @@ private boolean navigatingBack = false;
         logout.setOnClickListener(v -> showLogin());
 
         sectionTitle("Cloud connectivity", null);
-        cardText("Google Sheets sync is not configured yet. A secure Apps Script endpoint or backend is required before registration and contact data can sync online.");
+        cardText("Google Sheets API is configured. Use View admission records to load the latest records from the shared school spreadsheet.");
     }
 
     private void statCard(LinearLayout parent, String label, String value) {
@@ -575,19 +584,90 @@ private boolean navigatingBack = false;
     }
 
     private void showRecords() {
-        JSONArray a;
-        try { a = new JSONArray(getSharedPreferences(PREF, 0).getString("registrations", "[]")); }
-        catch (Exception e) { a = new JSONArray(); }
+        Toast.makeText(this, "Loading records from Google Sheets...", Toast.LENGTH_SHORT).show();
+        new Thread(() -> {
+            try {
+                String url = SHEETS_API_URL + "?action=list&key=" +
+                    java.net.URLEncoder.encode(SHEETS_API_KEY, "UTF-8");
+                JSONObject result = new JSONObject(httpRequest(url, null));
+                if (!"success".equals(result.optString("status"))) {
+                    throw new Exception(result.optString("message", "Could not load records"));
+                }
+                JSONArray records = result.optJSONArray("records");
+                if (records == null) records = new JSONArray();
+                JSONArray finalRecords = records;
+                runOnUiThread(() -> displayCloudRecords(finalRecords));
+            } catch (Exception ex) {
+                runOnUiThread(() -> toast("Google Sheets error: " + ex.getMessage()));
+            }
+        }).start();
+    }
+
+    private void displayCloudRecords(JSONArray records) {
         StringBuilder s = new StringBuilder();
-        for (int i = 0; i < a.length(); i++) {
-            JSONObject o = a.optJSONObject(i);
-            if (o != null) s.append(i + 1).append(". ").append(o.optString("student"))
-                .append(" • ").append(o.optString("class"))
-                .append("\nParent: ").append(o.optString("mobile")).append("\n\n");
+        for (int i = 0; i < records.length(); i++) {
+            JSONObject o = records.optJSONObject(i);
+            if (o != null) {
+                s.append(i + 1).append(". ").append(o.optString("student"))
+                    .append(" • ").append(o.optString("class"))
+                    .append("\\nParent: ").append(o.optString("mobile"))
+                    .append("\\nFather: ").append(o.optString("father"))
+                    .append("\\nRegistration ID: ").append(o.optString("registrationId"))
+                    .append("\\n\\n");
+            }
         }
-        new AlertDialog.Builder(this).setTitle("Admission records")
-            .setMessage(s.length() == 0 ? "No records yet" : s.toString())
+        new AlertDialog.Builder(this).setTitle("Google Sheets admission records (" + records.length() + ")")
+            .setMessage(s.length() == 0 ? "No records in Google Sheet yet" : s.toString())
             .setPositiveButton("Close", null).show();
+    }
+
+    private void postAdmission(JSONObject record, Button saveButton) {
+        new Thread(() -> {
+            try {
+                JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, record.toString()));
+                if (!"success".equals(result.optString("status"))) {
+                    throw new Exception(result.optString("message", "Admission was not saved"));
+                }
+                runOnUiThread(() -> {
+                    saveButton.setEnabled(true);
+                    toast("Admission saved to Google Sheets");
+                    showShell("admin");
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> {
+                    saveButton.setEnabled(true);
+                    toast("Could not sync admission: " + ex.getMessage());
+                });
+            }
+        }).start();
+    }
+
+    private String httpRequest(String address, String postBody) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setConnectTimeout(20000);
+        connection.setReadTimeout(25000);
+        connection.setInstanceFollowRedirects(true);
+        connection.setRequestProperty("Accept", "application/json");
+        if (postBody != null) {
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            byte[] bytes = postBody.getBytes(StandardCharsets.UTF_8);
+            connection.getOutputStream().write(bytes);
+        } else {
+            connection.setRequestMethod("GET");
+        }
+        int status = connection.getResponseCode();
+        InputStream stream = (status >= 200 && status < 400)
+            ? connection.getInputStream() : connection.getErrorStream();
+        if (stream == null) throw new IOException("HTTP " + status);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        int count;
+        while ((count = stream.read(buffer)) != -1) output.write(buffer, 0, count);
+        stream.close();
+        connection.disconnect();
+        return output.toString("UTF-8");
     }
 
     private Button button(String label) {
