@@ -19,7 +19,7 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
-    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbydtGAl4ZGvdhE1S5WXdR_A9E_GBA004AETC_J6vY1d_1_0ZdtcIVwNGQ9f06i0nj0f/exec";
+    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxO0RarSmYTwrC7f_3tiizN_6aYaXhnbN7sAZf6kH8KlaJWS4JvL_J-oDnDfoFSLA3U/exec";
     private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
     private static final int GREEN = Color.rgb(79, 70, 229);
     private static final int DARK = Color.rgb(17, 24, 39);
@@ -682,28 +682,52 @@ private boolean navigatingBack = false;
         HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
         connection.setConnectTimeout(20000);
         connection.setReadTimeout(25000);
-        connection.setInstanceFollowRedirects(true);
+        // Apps Script ContentService redirects its response to googleusercontent.
+        // Do not let HttpURLConnection silently turn a POST into a GET.
+        connection.setInstanceFollowRedirects(false);
         connection.setRequestProperty("Accept", "application/json");
         if (postBody != null) {
             connection.setRequestMethod("POST");
             connection.setDoOutput(true);
             connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
             byte[] bytes = postBody.getBytes(StandardCharsets.UTF_8);
-            connection.getOutputStream().write(bytes);
+            try (OutputStream os = connection.getOutputStream()) { os.write(bytes); }
         } else {
             connection.setRequestMethod("GET");
         }
+
         int status = connection.getResponseCode();
-        InputStream stream = (status >= 200 && status < 400)
+        String redirect = connection.getHeaderField("Location");
+        if (status >= 300 && status < 400 && redirect != null) {
+            connection.disconnect();
+            // The POST has already reached Apps Script; fetch its redirected response.
+            connection = (HttpURLConnection) new URL(redirect).openConnection();
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(25000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "application/json");
+            status = connection.getResponseCode();
+        }
+
+        InputStream stream = (status >= 200 && status < 300)
             ? connection.getInputStream() : connection.getErrorStream();
-        if (stream == null) throw new IOException("HTTP " + status);
+        if (stream == null) {
+            connection.disconnect();
+            throw new IOException("Apps Script HTTP " + status);
+        }
         ByteArrayOutputStream output = new ByteArrayOutputStream();
         byte[] buffer = new byte[4096];
-        int count;
-        while ((count = stream.read(buffer)) != -1) output.write(buffer, 0, count);
-        stream.close();
+        try (InputStream in = stream) {
+            int count;
+            while ((count = in.read(buffer)) != -1) output.write(buffer, 0, count);
+        }
         connection.disconnect();
-        return output.toString("UTF-8");
+        String response = output.toString("UTF-8").trim();
+        if (response.startsWith("<") || response.toLowerCase(Locale.ROOT).contains("<!doctype html")) {
+            throw new IOException("Apps Script returned a web page, not JSON. Deploy the Apps Script with both doGet and doPost, then update the Web App deployment.");
+        }
+        if (status < 200 || status >= 300) throw new IOException("Apps Script HTTP " + status + ": " + response);
+        return response;
     }
 
     private Button button(String label) {
