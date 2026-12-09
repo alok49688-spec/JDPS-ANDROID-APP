@@ -439,8 +439,9 @@ private boolean navigatingBack = false;
 
         RadioButton gpay = new RadioButton(this);
         gpay.setId(View.generateViewId());
-        gpay.setText("  G Pay     •     Google Pay");
+        gpay.setText("  Google Pay");
         gpay.setTextSize(16); gpay.setTextColor(DARK);
+        setPaymentAppIcon(gpay, "com.google.android.apps.nbu.paisa.user", "G");
         gpay.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
         choices.addView(gpay, lp(-1, 58));
 
@@ -448,6 +449,7 @@ private boolean navigatingBack = false;
         phonepe.setId(View.generateViewId());
         phonepe.setText("  PhonePe");
         phonepe.setTextSize(16); phonepe.setTextColor(DARK);
+        setPaymentAppIcon(phonepe, "com.phonepe.app", "P");
         phonepe.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
         choices.addView(phonepe, lp(-1, 58));
 
@@ -482,6 +484,24 @@ private boolean navigatingBack = false;
             next.setEnabled(false);
             postAdmission(record, next, record.optString("registrationId"));
         });
+    }
+
+    private void setPaymentAppIcon(RadioButton button, String packageName, String fallback) {
+        try {
+            android.graphics.drawable.Drawable icon = getPackageManager().getApplicationIcon(packageName);
+            icon.setBounds(0, 0, dp(30), dp(30));
+            button.setCompoundDrawables(icon, null, null, null);
+            button.setCompoundDrawablePadding(dp(12));
+        } catch (Exception ignored) {
+            TextView unused = null;
+            android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+            circle.setColor("G".equals(fallback) ? Color.WHITE : Color.rgb(95, 37, 159));
+            circle.setStroke(dp(1), LINE);
+            circle.setSize(dp(30), dp(30));
+            button.setCompoundDrawables(circle, null, null, null);
+            button.setCompoundDrawablePadding(dp(12));
+        }
     }
 
     private void launchUpiPayment(String registrationId, String mode) {
