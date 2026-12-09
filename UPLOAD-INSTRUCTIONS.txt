@@ -1,0 +1,15 @@
+JDPS ANDROID APP V2 - DIRECT UPLOAD PACKAGE
+
+1. Extract this ZIP on your computer.
+2. Open your GitHub repository: JDPS-ANDROID-APP.
+3. Click Add file > Upload files.
+4. Select ALL extracted items together: .github, app, build.gradle, settings.gradle, gradle.properties, README.md and this file.
+5. Drag them into the GitHub upload area at the REPOSITORY ROOT (not inside New folder (8)).
+6. Choose Commit changes.
+7. Open Actions > Build JDPS APK > Run workflow.
+8. Download the JDPS-APK artifact after the run succeeds.
+
+IMPORTANT: Keep the existing GitHub repository. This package uses the same application ID: in.jdps.school.
+The old APK can be updated only if it was signed with the same signing key. A GitHub debug build usually uses a debug key; keep the same build setup to preserve update compatibility.
+
+Current V2 limitations: Google Sheets sync is not configured; parent import is CSV (not XLSX); WhatsApp bulk sending is not automatic; login is a demo client-side gate.
