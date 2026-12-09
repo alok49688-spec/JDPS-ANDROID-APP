@@ -1,15 +1,13 @@
-JDPS ANDROID APP V2 - DIRECT UPLOAD PACKAGE
+JDPS V3 - UPLOAD INSTRUCTIONS
 
-1. Extract this ZIP on your computer.
-2. Open your GitHub repository: JDPS-ANDROID-APP.
-3. Click Add file > Upload files.
-4. Select ALL extracted items together: .github, app, build.gradle, settings.gradle, gradle.properties, README.md and this file.
-5. Drag them into the GitHub upload area at the REPOSITORY ROOT (not inside New folder (8)).
-6. Choose Commit changes.
-7. Open Actions > Build JDPS APK > Run workflow.
-8. Download the JDPS-APK artifact after the run succeeds.
+This ZIP is arranged with the Android project at its root. Extract it, then upload the CONTENTS of this folder to the ROOT of the GitHub repository (not inside "New folder (8)").
 
-IMPORTANT: Keep the existing GitHub repository. This package uses the same application ID: in.jdps.school.
-The old APK can be updated only if it was signed with the same signing key. A GitHub debug build usually uses a debug key; keep the same build setup to preserve update compatibility.
+Important:
+1. Keep the existing repository and its history.
+2. Upload/replace .github/workflows/android.yml and the root app, build.gradle, settings.gradle, and gradle.properties files.
+3. Do not upload this project into the old "New folder (8)" directory.
+4. Commit the changes to main.
+5. Open Actions and confirm the workflow named "Build JDPS V3 APK" runs.
+6. Download the artifact named "JDPS-V3-APK" only after the run succeeds.
 
-Current V2 limitations: Google Sheets sync is not configured; parent import is CSV (not XLSX); WhatsApp bulk sending is not automatic; login is a demo client-side gate.
+The project keeps applicationId in.jdps.school. Android updates still require the same signing certificate as the installed APK. This GitHub debug workflow uses the GitHub runner's debug signing key, so an already-installed APK signed with another key may need to be uninstalled before installing this build. Back up local app data first.
