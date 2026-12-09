@@ -493,29 +493,6 @@ private boolean navigatingBack = false;
     private void staffPage() {
         sectionTitle("Our school team", "The people who make JDPS a great place to grow");
         cardText("Our teachers and staff work together to support every student's learning and development.");
-        ImageView photo = new ImageView(this);
-        int id = getResources().getIdentifier("staff_team", "drawable", getPackageName());
-        if (id != 0) {
-            photo.setImageResource(id);
-        } else {
-            photo.setImageDrawable(null);
-            photo.setBackground(shape(Color.rgb(225, 235, 222), 18));
-            TextView fallback = text("JDPS  •  OUR STAFF", 18, DARK, true);
-            fallback.setGravity(Gravity.CENTER);
-            body.addView(fallback, lp(-1, 180));
-        }
-        if (id != 0) {
-            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            photo.setBackground(shape(Color.WHITE, 18));
-            photo.setClipToOutline(true);
-            LinearLayout.LayoutParams pp = lp(-1, 250);
-            pp.topMargin = dp(14); pp.bottomMargin = dp(10);
-            body.addView(photo, pp);
-        }
-        TextView caption = text("JDPS  •  OUR STAFF", 15, DARK, true);
-        caption.setGravity(Gravity.CENTER);
-        caption.setPadding(0, dp(6), 0, dp(12));
-        body.addView(caption);
     }
 
     private void parentsPage() {
