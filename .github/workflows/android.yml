@@ -5,7 +5,7 @@ name: Build JDPS V3 APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, ui-redesign-v4]
 
 jobs:
   build:
