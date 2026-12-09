@@ -369,8 +369,8 @@ private boolean navigatingBack = false;
     private String val(EditText e) { return e.getText().toString().trim(); }
 
     private void admissionPage() {
-        sectionTitle("New admission", "Student registration details");
-        cardText("Registration charge: ₹500. Admission is free of cost. Complete the form and proceed to payment.");
+        sectionTitle("New admission", "Student and parent details");
+        cardText("Registration charge: ₹500. Admission is free of cost. Complete the details, then choose a payment method.");
         EditText name = field("Student full name *");
         EditText dob = field("Date of birth (select from calendar)");
         dob.setFocusable(false);
@@ -400,9 +400,9 @@ private boolean navigatingBack = false;
         EditText mother = field("Mother's name");
         EditText mobile = field("Parent mobile number *");
         EditText address = field("Full address");
-        Button submit = button("Continue to payment • ₹500");
-        body.addView(submit, lp(-1, 54));
-        submit.setOnClickListener(v -> {
+        Button next = button("Next • Choose payment method");
+        body.addView(next, lp(-1, 54));
+        next.setOnClickListener(v -> {
             if (name.length() == 0 || mobile.length() == 0 || cls.getSelectedItemPosition() == 0) {
                 toast("Enter student name, mobile number and select class");
                 return;
@@ -424,28 +424,83 @@ private boolean navigatingBack = false;
                 record.put("paymentStatus", "PENDING");
                 record.put("paymentMode", "");
             } catch (Exception ex) { toast("Could not prepare registration"); return; }
-            submit.setEnabled(false);
-            postAdmission(record, submit, regId);
+            showPaymentSelection(record);
         });
     }
 
-    private void showPaymentOptions(String registrationId, String studentName) {
-        String[] options = {"Pay ₹500 using UPI app", "Pay ₹500 by cash at school"};
-        new AlertDialog.Builder(this).setTitle("Registration payment")
-            .setMessage("Registration charge: ₹500\\nAdmission fee: FREE\\nStudent: " + studentName)
-            .setItems(options, (dialog, which) -> {
-                if (which == 0) launchUpiPayment(registrationId);
-                else toast("Cash selected. Admin can mark PAID after receiving ₹500.");
-            }).setNegativeButton("Later", null).show();
+    private void showPaymentSelection(JSONObject record) {
+        body.removeAllViews();
+        sectionTitle("Choose payment method", "Select one option, then tap Next");
+        cardText("Student: " + record.optString("student") + "\\nRegistration charge: ₹500\\nAdmission fee: FREE");
+        RadioGroup choices = new RadioGroup(this);
+        choices.setOrientation(RadioGroup.VERTICAL);
+        choices.setPadding(dp(12), dp(8), dp(12), dp(8));
+        choices.setBackground(outline(Color.WHITE, 16, LINE));
+
+        RadioButton gpay = new RadioButton(this);
+        gpay.setId(View.generateViewId());
+        gpay.setText("  G Pay     •     Google Pay");
+        gpay.setTextSize(16); gpay.setTextColor(DARK);
+        gpay.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
+        choices.addView(gpay, lp(-1, 58));
+
+        RadioButton phonepe = new RadioButton(this);
+        phonepe.setId(View.generateViewId());
+        phonepe.setText("  PhonePe");
+        phonepe.setTextSize(16); phonepe.setTextColor(DARK);
+        phonepe.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
+        choices.addView(phonepe, lp(-1, 58));
+
+        RadioButton cash = new RadioButton(this);
+        cash.setId(View.generateViewId());
+        cash.setText("  Cash payment at school");
+        cash.setTextSize(16); cash.setTextColor(DARK);
+        cash.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
+        choices.addView(cash, lp(-1, 58));
+        body.addView(choices, lp(-1, -2));
+
+        TextView note = text("Payment status will remain PENDING until the school verifies receipt of ₹500.", 12, MUTED, false);
+        note.setPadding(dp(4), dp(12), dp(4), dp(12));
+        body.addView(note);
+        Button next = button("Next • Submit registration");
+        body.addView(next, lp(-1, 54));
+        Button back = button("Back to details");
+        LinearLayout.LayoutParams backLp = lp(-1, 48); backLp.topMargin = dp(8);
+        body.addView(back, backLp);
+        back.setOnClickListener(v -> admissionPage());
+
+        next.setOnClickListener(v -> {
+            int selected = choices.getCheckedRadioButtonId();
+            if (selected == -1) {
+                toast("Please select G Pay, PhonePe or Cash");
+                return;
+            }
+            String mode = selected == gpay.getId() ? "GOOGLE_PAY" :
+                selected == phonepe.getId() ? "PHONEPE" : "CASH";
+            try { record.put("paymentMode", mode); }
+            catch (Exception ex) { toast("Could not save payment choice"); return; }
+            next.setEnabled(false);
+            postAdmission(record, next, record.optString("registrationId"));
+        });
     }
 
-    private void launchUpiPayment(String registrationId) {
+    private void launchUpiPayment(String registrationId, String mode) {
         String uri = "upi://pay?pa=7079091036@ybl&pn=VIPUL%20KUMAR&am=500&cu=INR&tn=" +
             Uri.encode("JDPS Registration " + registrationId);
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
-        Intent chooser = Intent.createChooser(intent, "Choose GPay / PhonePe / Paytm");
-        try { startActivity(chooser); }
-        catch (Exception e) { toast("No UPI app found. Please scan the school QR code."); }
+        String packageName = "GOOGLE_PAY".equals(mode)
+            ? "com.google.android.apps.nbu.paisa.user" : "com.phonepe.app";
+        intent.setPackage(packageName);
+        try {
+            startActivity(intent);
+        } catch (Exception first) {
+            try {
+                Intent chooserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
+                startActivity(Intent.createChooser(chooserIntent, "Choose UPI payment app"));
+            } catch (Exception second) {
+                toast("Selected UPI app is not available. Install it or contact the school.");
+            }
+        }
     }
 
     private void noticePage() {
@@ -758,8 +813,14 @@ private boolean navigatingBack = false;
                 if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Admission was not saved"));
                 runOnUiThread(() -> {
                     saveButton.setEnabled(true);
-                    toast("Registration saved. Choose payment method.");
-                    showPaymentOptions(registrationId, record.optString("student"));
+                    String mode = record.optString("paymentMode", "");
+                    toast("Registration submitted. Payment status: PENDING.");
+                    if ("GOOGLE_PAY".equals(mode) || "PHONEPE".equals(mode)) {
+                        launchUpiPayment(registrationId, mode);
+                    } else {
+                        toast("Cash selected. Please pay ₹500 at school. Admin will verify and mark PAID.");
+                    }
+                    showShell("admission");
                 });
             } catch (Exception ex) {
                 runOnUiThread(() -> {
