@@ -203,6 +203,7 @@ private boolean navigatingBack = false;
         navItem(nav, "✎", "Notice", "notice");
         navItem(nav, "★", "Team", "staff");
         navItem(nav, "⚙", "Admin", "admin");
+        navItemShare(nav);
         navWrap.addView(nav);
         root.addView(navWrap);
         setContentView(root);
@@ -231,6 +232,45 @@ private boolean navigatingBack = false;
         if (active) item.setBackground(shape(SOFT_GREEN, 13));
         nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
         item.setOnClickListener(v -> showShell(page));
+    }
+
+    private void navItemShare(LinearLayout nav) {
+        LinearLayout item = column();
+        item.setGravity(Gravity.CENTER);
+        item.setPadding(dp(3), dp(8), dp(3), dp(8));
+        TextView icon = text("↗", 20, MUTED, true);
+        icon.setGravity(Gravity.CENTER);
+        item.addView(icon);
+        TextView caption = text("Share", 9, MUTED, false);
+        caption.setGravity(Gravity.CENTER);
+        item.addView(caption);
+        nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+        item.setOnClickListener(v -> shareInstalledApk());
+    }
+
+    private void shareInstalledApk() {
+        try {
+            File source = new File(getApplicationInfo().sourceDir);
+            File apk = new File(getCacheDir(), "JDPS-Staff-App.apk");
+            try (InputStream in = new FileInputStream(source);
+                 OutputStream out = new FileOutputStream(apk)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            }
+            Uri uri = FileProvider.getUriForFile(
+                this, "in.jdps.school.fileprovider", apk
+            );
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("application/vnd.android.package-archive");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_SUBJECT, "JDPS Staff App APK");
+            send.putExtra(Intent.EXTRA_TEXT, "Junior Delhi Public School – Staff App");
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Share JDPS Staff App"));
+        } catch (Exception e) {
+            toast("Could not share APK: " + e.getMessage());
+        }
     }
 
     private void sectionTitle(String s, String sub) {
