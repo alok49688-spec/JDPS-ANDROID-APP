@@ -18,24 +18,24 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
-    private static final int GREEN = Color.rgb(19, 112, 78);
-    private static final int DARK = Color.rgb(19, 55, 43);
-    private static final int DEEP = Color.rgb(12, 42, 33);
-    private static final int YELLOW = Color.rgb(238, 190, 76);
-    private static final int BG = Color.rgb(244, 247, 242);
-    private static final int MUTED = Color.rgb(111, 125, 116);
-    private static final int LINE = Color.rgb(229, 235, 228);
-    private static final int SOFT_GREEN = Color.rgb(231, 241, 234);
+    private static final int GREEN = Color.rgb(79, 70, 229);
+    private static final int DARK = Color.rgb(17, 24, 39);
+    private static final int DEEP = Color.rgb(24, 31, 54);
+    private static final int YELLOW = Color.rgb(199, 210, 254);
+    private static final int BG = Color.rgb(246, 247, 251);
+    private static final int MUTED = Color.rgb(107, 114, 128);
+    private static final int LINE = Color.rgb(229, 231, 239);
+    private static final int SOFT_GREEN = Color.rgb(238,  0, 255);
     private LinearLayout root, body;
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
 private boolean navigatingBack = false;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(DEEP);
-        getWindow().setNavigationBarColor(DEEP);
+        getWindow().setStatusBarColor(Color.rgb(24, 31, 54));
+        getWindow().setNavigationBarColor(Color.WHITE);
         if (Build.VERSION.SDK_INT >= 21) {
-            getWindow().getDecorView().setSystemUiVisibility(0);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
         showLogin();
     }
@@ -163,20 +163,20 @@ private boolean navigatingBack = false;
         root.setBackgroundColor(BG);
 
         LinearLayout header = row();
-        header.setPadding(dp(19), dp(15), dp(19), dp(15));
-        header.setBackgroundColor(DEEP);
-        TextView monogram = text("J", 23, DEEP, true);
+        header.setPadding(dp(18), dp(12), dp(18), dp(12));
+        header.setBackgroundColor(Color.WHITE);
+        TextView monogram = text("JD", 17, Color.WHITE, true);
         monogram.setGravity(Gravity.CENTER);
-        monogram.setBackground(shape(YELLOW, 15));
+        monogram.setBackground(shape(GREEN, 13));
         header.addView(monogram, lp(44, 44));
         LinearLayout titles = column();
         titles.setPadding(dp(12), 0, 0, 0);
-        titles.addView(text("Junior Delhi Public School", 16, Color.WHITE, true));
-        titles.addView(text("STAFF PORTAL  •  LALGANJ", 9, Color.rgb(190, 211, 198), true));
+        titles.addView(text("Junior Delhi Public School", 15, DARK, true));
+        titles.addView(text("STAFF WORKSPACE  /  LALGANJ", 9, MUTED, true));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView badge = text("JDPS", 10, DEEP, true);
+        TextView badge = text("STAFF", 9, GREEN, true);
         badge.setGravity(Gravity.CENTER);
-        badge.setBackground(shape(YELLOW, 18));
+        badge.setBackground(shape(SOFT_GREEN, 18));
         header.addView(badge, lp(48, 30));
         root.addView(header);
 
@@ -189,11 +189,11 @@ private boolean navigatingBack = false;
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
         LinearLayout navWrap = column();
-        navWrap.setPadding(dp(10), dp(8), dp(10), dp(8));
+        navWrap.setPadding(dp(12), dp(8), dp(12), dp(8));
         navWrap.setBackgroundColor(Color.WHITE);
         navWrap.setElevation(dp(12));
         LinearLayout nav = row();
-        nav.setBackground(shape(BG, 20));
+        nav.setBackground(shape(Color.WHITE, 18));
         nav.setPadding(dp(4), dp(5), dp(4), dp(5));
         navItem(nav, "⌂", "Home", "home");
         navItem(nav, "＋", "Admission", "admission");
@@ -218,14 +218,14 @@ private boolean navigatingBack = false;
         boolean active = page.equals(currentPage);
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
-        item.setPadding(dp(3), dp(6), dp(3), dp(6));
+        item.setPadding(dp(3), dp(8), dp(3), dp(8));
         TextView icon = text(glyph, 20, active ? GREEN : MUTED, true);
         icon.setGravity(Gravity.CENTER);
         item.addView(icon);
         TextView caption = text(label, 9, active ? GREEN : MUTED, active);
         caption.setGravity(Gravity.CENTER);
         item.addView(caption);
-        if (active) item.setBackground(shape(SOFT_GREEN, 14));
+        if (active) item.setBackground(shape(SOFT_GREEN, 13));
         nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
         item.setOnClickListener(v -> showShell(page));
     }
@@ -242,20 +242,20 @@ private boolean navigatingBack = false;
     }
 
     private void homePage() {
-        TextView eyebrow = text("WELCOME BACK  •  STAFF", 10, GREEN, true);
+        TextView eyebrow = text("MONDAY – FRIDAY  •  STAFF WORKSPACE", 10, GREEN, true);
         eyebrow.setPadding(dp(2), 0, 0, dp(8));
         body.addView(eyebrow);
 
         LinearLayout hero = column();
-        hero.setPadding(dp(21), dp(22), dp(21), dp(22));
-        hero.setBackground(shape(DEEP, 24));
-        TextView tag = text("GREAT PLACE TO GROW", 10, YELLOW, true);
+        hero.setPadding(dp(22), dp(24), dp(22), dp(24));
+        hero.setBackground(shape(GREEN, 24));
+        TextView tag = text("JDPS  /  STAFF PORTAL", 10, Color.WHITE, true);
         hero.addView(tag);
-        TextView welcome = text("Your school,\nyour dashboard.", 28, Color.WHITE, true);
+        TextView welcome = text("Welcome back.\nLet's get things done.", 27, Color.WHITE, true);
         welcome.setPadding(0, dp(12), 0, dp(8));
         hero.addView(welcome);
-        hero.addView(text("Everything you need to manage the school day.", 12, Color.rgb(218, 231, 221), false));
-        TextView established = text("CBSE  •  ENGLISH MEDIUM  •  EST. 2024", 9, YELLOW, true);
+        hero.addView(text("Your everyday school tools, all in one place.", 12, Color.rgb(235, 235, 255), false));
+        TextView established = text("CBSE  •  ENGLISH MEDIUM  •  EST. 2024", 9, Color.WHITE, true);
         established.setPadding(0, dp(18), 0, 0);
         hero.addView(established);
         body.addView(hero);
@@ -287,16 +287,16 @@ private boolean navigatingBack = false;
 
     private void tile(LinearLayout parent, String heading, String sub, String glyph, Runnable action) {
         LinearLayout c = column();
-        c.setPadding(dp(16), dp(15), dp(14), dp(15));
-        c.setBackground(outline(Color.WHITE, 20, LINE));
-        c.setElevation(dp(3));
+        c.setPadding(dp(17), dp(17), dp(15), dp(16));
+        c.setBackground(outline(Color.WHITE, 18, LINE));
+        c.setElevation(dp(1));
         TextView ic = text(glyph, 27, GREEN, true);
         c.addView(ic);
         TextView h = text(heading, 14, DARK, true);
         h.setPadding(0, dp(5), 0, dp(2));
         c.addView(h);
         c.addView(text(sub, 10, MUTED, false));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(122), 1);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(132), 1);
         p.setMargins(dp(4), dp(5), dp(4), dp(5));
         parent.addView(c, p);
         c.setOnClickListener(v -> action.run());
@@ -316,7 +316,7 @@ private boolean navigatingBack = false;
         e.setTextSize(14);
         e.setSingleLine(false);
         e.setPadding(dp(14), dp(9), dp(14), dp(9));
-        e.setBackground(outline(Color.WHITE, 13, Color.rgb(225, 233, 222)));
+        e.setBackground(outline(Color.WHITE, 14, LINE));
         LinearLayout.LayoutParams p = lp(-1, -2);
         p.bottomMargin = dp(10);
         body.addView(e, p);
@@ -563,7 +563,7 @@ private boolean navigatingBack = false;
     private void statCard(LinearLayout parent, String label, String value) {
         LinearLayout c = column();
         c.setPadding(dp(12), dp(14), dp(12), dp(14));
-        c.setBackground(outline(Color.WHITE, 16, Color.rgb(235, 240, 232)));
+        c.setBackground(outline(Color.WHITE, 16, LINE));
         TextView v = text(value, 25, GREEN, true);
         c.addView(v);
         TextView l = text(label, 9, MUTED, true);
@@ -593,11 +593,11 @@ private boolean navigatingBack = false;
     private Button button(String label) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextColor(DARK);
+        b.setTextColor(Color.WHITE);
         b.setTextSize(14);
         b.setAllCaps(false);
         b.setTypeface(null, 1);
-        b.setBackground(shape(YELLOW, 15));
+        b.setBackground(shape(GREEN, 14));
         b.setPadding(dp(12), 0, dp(12), 0);
         return b;
     }
