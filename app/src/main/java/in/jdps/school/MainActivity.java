@@ -332,8 +332,44 @@ private boolean navigatingBack = false;
         sectionTitle("New admission", "Complete the student and guardian details");
         cardText("Admissions are submitted to the JDPS Google Sheet. An internet connection is required.");
         EditText name = field("Student full name *");
-        EditText dob = field("Date of birth");
-        EditText cls = field("Applying for class");
+
+        // DOB uses a calendar picker instead of free text.
+        EditText dob = field("Date of birth (select from calendar)");
+        dob.setFocusable(false);
+        dob.setClickable(true);
+        dob.setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.ic_menu_my_calendar, 0);
+        dob.setOnClickListener(v -> {
+            Calendar today = Calendar.getInstance();
+            Calendar initial = Calendar.getInstance();
+            if (!dob.getText().toString().trim().isEmpty()) {
+                try {
+                    Date parsed = new SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).parse(dob.getText().toString());
+                    if (parsed != null) initial.setTime(parsed);
+                } catch (Exception ignored) {}
+            }
+            DatePickerDialog picker = new DatePickerDialog(this, (view, year, month, day) -> {
+                dob.setText(String.format(Locale.getDefault(), "%02d-%02d-%04d", day, month + 1, year));
+            }, initial.get(Calendar.YEAR), initial.get(Calendar.MONTH), initial.get(Calendar.DAY_OF_MONTH));
+            picker.getDatePicker().setMaxDate(today.getTimeInMillis());
+            picker.show();
+        });
+
+        // Class is selected from a dropdown so entries stay consistent.
+        TextView classLabel = text("Applying for class", 12, MUTED, true);
+        classLabel.setPadding(dp(2), 0, 0, dp(6));
+        body.addView(classLabel);
+        Spinner cls = new Spinner(this);
+        String[] classOptions = {"Select class", "Play Group", "Nursery", "LKG", "UKG",
+            "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8"};
+        ArrayAdapter<String> classAdapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, classOptions);
+        classAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        cls.setAdapter(classAdapter);
+        cls.setPadding(dp(12), dp(4), dp(12), dp(4));
+        cls.setBackground(outline(Color.WHITE, 14, LINE));
+        LinearLayout.LayoutParams classParams = lp(-1, 52);
+        classParams.bottomMargin = dp(10);
+        body.addView(cls, classParams);
+
         EditText father = field("Father's name");
         EditText mother = field("Mother's name");
         EditText mobile = field("Parent mobile number *");
@@ -354,7 +390,7 @@ private boolean navigatingBack = false;
                 record.put("registrationId", "JDPS-" + System.currentTimeMillis());
                 record.put("student", val(name));
                 record.put("dob", val(dob));
-                record.put("class", val(cls));
+                record.put("class", cls.getSelectedItemPosition() == 0 ? "" : cls.getSelectedItem().toString());
                 record.put("father", val(father));
                 record.put("mother", val(mother));
                 record.put("mobile", val(mobile));
