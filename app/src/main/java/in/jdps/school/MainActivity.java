@@ -796,34 +796,159 @@ private boolean navigatingBack = false;
     }
 
     private void shareReceipt(JSONObject rec) {
-        String receipt = "JUNIOR DELHI PUBLIC SCHOOL\\nLalganj, Vaishali, Bihar\\nREGISTRATION FEE RECEIPT\\n\\n"
-            + "Registration ID: " + rec.optString("registrationId") + "\\nStudent: " + rec.optString("student")
-            + "\\nClass: " + rec.optString("class") + "\\nDOB: " + rec.optString("dob")
-            + "\\nParent mobile: " + rec.optString("mobile") + "\\nAmount received: ₹500"
-            + "\\nPayment mode: " + rec.optString("paymentMode") + "\\nStatus: PAID"
-            + "\\nDate: " + new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date())
-            + "\\n\\nAdmission is free of cost. This receipt is for registration charge only.";
-        Bitmap bmp = Bitmap.createBitmap(900, 1100, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bmp); canvas.drawColor(Color.WHITE);
-        Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        paint.setColor(GREEN); paint.setTextSize(36); paint.setTypeface(Typeface.DEFAULT_BOLD);
-        canvas.drawText("JUNIOR DELHI PUBLIC SCHOOL", 55, 90, paint);
-        paint.setColor(DARK); paint.setTextSize(30);
-        String[] lines = receipt.split("\\n");
-        int yy = 170;
-        for (String line : lines) {
-            if (!line.isEmpty()) { canvas.drawText(line, 55, yy, paint); yy += 48; }
-            else yy += 20;
+        final int width = 1000;
+        final int height = 1500;
+        Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
+        Canvas canvas = new Canvas(bmp);
+        canvas.drawColor(Color.rgb(247, 248, 252));
+
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
+        line.setColor(Color.rgb(225, 229, 238));
+        line.setStrokeWidth(2);
+
+        // Main invoice sheet
+        p.setColor(Color.WHITE);
+        canvas.drawRoundRect(35, 35, 965, 1465, 28, 28, p);
+
+        // School header
+        p.setColor(GREEN);
+        canvas.drawRoundRect(35, 35, 965, 275, 28, 28, p);
+        p.setColor(Color.WHITE);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        p.setTextSize(43);
+        canvas.drawText("JUNIOR DELHI PUBLIC SCHOOL", 500, 105, p);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        p.setTextSize(25);
+        canvas.drawText("Jalalpur Road, Near BSNL Tower", 500, 153, p);
+        canvas.drawText("Lalganj, Vaishali, Bihar - 844121", 500, 190, p);
+        p.setTextSize(22);
+        canvas.drawText("REGISTRATION FEE • OFFICIAL RECEIPT", 500, 238, p);
+
+        // Paid status and receipt metadata
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setColor(DARK);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        p.setTextSize(34);
+        canvas.drawText("PAYMENT RECEIPT", 75, 345, p);
+        p.setColor(Color.rgb(22, 130, 75));
+        canvas.drawRoundRect(755, 300, 910, 360, 30, 30, p);
+        p.setColor(Color.WHITE);
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setTextSize(26);
+        canvas.drawText("PAID", 832, 340, p);
+
+        String receiptId = rec.optString("registrationId", "—");
+        String date = new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date());
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setColor(MUTED);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        p.setTextSize(23);
+        canvas.drawText("Receipt No.: " + receiptId, 75, 405, p);
+        canvas.drawText("Receipt Date: " + date, 75, 445, p);
+        canvas.drawText("Academic Session: 2026-2027", 75, 485, p);
+        canvas.drawLine(75, 520, 925, 520, line);
+
+        // Student details section
+        p.setColor(GREEN);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        p.setTextSize(27);
+        canvas.drawText("STUDENT & PARENT DETAILS", 75, 575, p);
+
+        String[][] details = {
+            {"Student Name", rec.optString("student", "—")},
+            {"Father's Name", rec.optString("father", "—")},
+            {"Class", rec.optString("class", "—")},
+            {"Date of Birth", rec.optString("dob", "—")},
+            {"Parent Phone", rec.optString("mobile", "—")},
+            {"Address", rec.optString("address", "—")}
+        };
+        int y = 635;
+        p.setTextSize(23);
+        for (String[] detail : details) {
+            p.setColor(MUTED);
+            p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+            canvas.drawText(detail[0], 80, y, p);
+            p.setColor(DARK);
+            p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+            canvas.drawText(detail[1].isEmpty() ? "—" : detail[1], 330, y, p);
+            y += 58;
         }
+        canvas.drawLine(75, 1000, 925, 1000, line);
+
+        // Invoice table
+        p.setColor(GREEN);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        p.setTextSize(27);
+        canvas.drawText("FEE DETAILS", 75, 1050, p);
+        p.setColor(Color.rgb(241, 243, 249));
+        canvas.drawRoundRect(75, 1080, 925, 1140, 10, 10, p);
+        p.setColor(DARK);
+        p.setTextSize(22);
+        canvas.drawText("Description", 95, 1119, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        canvas.drawText("Amount", 900, 1119, p);
+        p.setTextAlign(Paint.Align.LEFT);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        canvas.drawText("Registration Charge", 95, 1185, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        canvas.drawText("₹500.00", 900, 1185, p);
+        p.setTextAlign(Paint.Align.LEFT);
+        canvas.drawText("Admission Fee", 95, 1245, p);
+        p.setTextAlign(Paint.Align.RIGHT);
+        canvas.drawText("FREE", 900, 1245, p);
+        canvas.drawLine(75, 1275, 925, 1275, line);
+
+        p.setColor(DARK);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        p.setTextSize(28);
+        p.setTextAlign(Paint.Align.LEFT);
+        canvas.drawText("TOTAL AMOUNT RECEIVED", 95, 1330, p);
+        p.setColor(Color.rgb(22, 130, 75));
+        p.setTextAlign(Paint.Align.RIGHT);
+        canvas.drawText("₹500.00", 900, 1330, p);
+
+        p.setTextAlign(Paint.Align.CENTER);
+        p.setColor(MUTED);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        p.setTextSize(19);
+        canvas.drawText("Payment Mode: " + rec.optString("paymentMode", "—"), 500, 1380, p);
+        canvas.drawText("Admission is free of cost. Receipt issued for registration charge only.", 500, 1420, p);
+        canvas.drawText("Thank you • Junior Delhi Public School", 500, 1450, p);
+
+        String receiptText = "JUNIOR DELHI PUBLIC SCHOOL\n"
+            + "Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar - 844121\n"
+            + "REGISTRATION FEE RECEIPT - PAID\n"
+            + "Receipt No.: " + receiptId + "\n"
+            + "Session: 2026-2027\n"
+            + "Student: " + rec.optString("student") + "\n"
+            + "Father's Name: " + rec.optString("father") + "\n"
+            + "Class: " + rec.optString("class") + "\n"
+            + "Phone: " + rec.optString("mobile") + "\n"
+            + "Address: " + rec.optString("address") + "\n"
+            + "Registration Charge: ₹500.00\nAdmission Fee: FREE\n"
+            + "Total Received: ₹500.00\nPayment Mode: " + rec.optString("paymentMode")
+            + "\nStatus: PAID\nDate: " + date
+            + "\nAdmission is free of cost. Receipt issued for registration charge only.";
+
         try {
-            File f = new File(getCacheDir(), "JDPS-Receipt-" + rec.optString("registrationId") + ".png");
-            try (FileOutputStream out = new FileOutputStream(f)) { bmp.compress(Bitmap.CompressFormat.PNG, 100, out); }
+            File f = new File(getCacheDir(), "JDPS-Paid-Invoice-" + receiptId + ".png");
+            try (FileOutputStream out = new FileOutputStream(f)) {
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
+            }
             Uri uri = FileProvider.getUriForFile(this, "in.jdps.school.fileprovider", f);
-            Intent send = new Intent(Intent.ACTION_SEND); send.setType("image/png");
-            send.putExtra(Intent.EXTRA_STREAM, uri); send.putExtra(Intent.EXTRA_TEXT, receipt);
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("image/png");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_TEXT, receiptText);
             send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send, "Share registration receipt"));
-        } catch (Exception e) { toast("Receipt could not be generated: " + e.getMessage()); }
+            startActivity(Intent.createChooser(send, "Share paid fee invoice"));
+        } catch (Exception e) {
+            toast("Invoice could not be generated: " + e.getMessage());
+        } finally {
+            bmp.recycle();
+        }
     }
 
     private void postAdmission(JSONObject record, Button saveButton, String registrationId) {
