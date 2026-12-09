@@ -1,7 +1,7 @@
 
 
 name: Build JDPS V3 APK
-# Trigger a fresh APK build for the latest registration payment flow.
+# Build the latest JDPS app, including the complete paid invoice receipt.
 
 on:
   workflow_dispatch:
