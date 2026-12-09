@@ -157,54 +157,51 @@ private boolean navigatingBack = false;
     }
 
     private void showShell(String page) {
-       if (!navigatingBack && currentPage != null
-        && !page.equals(currentPage)) {
-    pageHistory.push(currentPage);
-}
-currentPage = page;
+        if (!navigatingBack && currentPage != null && !page.equals(currentPage)) pageHistory.push(currentPage);
+        currentPage = page;
         root = column();
         root.setBackgroundColor(BG);
 
         LinearLayout header = row();
-        header.setPadding(dp(17), dp(12), dp(17), dp(12));
-        header.setBackgroundColor(GREEN);
-
-        ImageView logo = new ImageView(this);
-        int logoId = getResources().getIdentifier("ic_launcher", "mipmap", getPackageName());
-        if (logoId != 0) logo.setImageResource(logoId);
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        logo.setBackground(shape(Color.WHITE, 12));
-        header.addView(logo, lp(44, 44));
-
+        header.setPadding(dp(19), dp(15), dp(19), dp(15));
+        header.setBackgroundColor(DEEP);
+        TextView monogram = text("J", 23, DEEP, true);
+        monogram.setGravity(Gravity.CENTER);
+        monogram.setBackground(shape(YELLOW, 15));
+        header.addView(monogram, lp(44, 44));
         LinearLayout titles = column();
-        titles.setPadding(dp(11), 0, 0, 0);
-        titles.addView(text("Junior DPS", 21, Color.WHITE, true));
-        titles.addView(text("STAFF MANAGEMENT APP", 10, Color.rgb(235, 255, 235), true));
+        titles.setPadding(dp(12), 0, 0, 0);
+        titles.addView(text("Junior Delhi Public School", 16, Color.WHITE, true));
+        titles.addView(text("STAFF PORTAL  •  LALGANJ", 9, Color.rgb(190, 211, 198), true));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView badge = text("JDPS", 11, DARK, true);
+        TextView badge = text("JDPS", 10, DEEP, true);
         badge.setGravity(Gravity.CENTER);
-        badge.setBackground(shape(YELLOW, 20));
+        badge.setBackground(shape(YELLOW, 18));
         header.addView(badge, lp(48, 30));
         root.addView(header);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
         scroll.setFillViewport(false);
         body = column();
-        body.setPadding(dp(16), dp(16), dp(16), dp(22));
+        body.setPadding(dp(17), dp(18), dp(17), dp(24));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
+        LinearLayout navWrap = column();
+        navWrap.setPadding(dp(10), dp(8), dp(10), dp(8));
+        navWrap.setBackgroundColor(Color.WHITE);
+        navWrap.setElevation(dp(12));
         LinearLayout nav = row();
-        nav.setPadding(dp(3), dp(7), dp(3), dp(7));
-        nav.setBackgroundColor(Color.WHITE);
-        nav.setElevation(dp(8));
+        nav.setBackground(shape(BG, 20));
+        nav.setPadding(dp(4), dp(5), dp(4), dp(5));
         navItem(nav, "⌂", "Home", "home");
         navItem(nav, "＋", "Admission", "admission");
         navItem(nav, "✎", "Notice", "notice");
-        navItem(nav, "★", "Our Team", "staff");
+        navItem(nav, "★", "Team", "staff");
         navItem(nav, "⚙", "Admin", "admin");
-        root.addView(nav);
+        navWrap.addView(nav);
+        root.addView(navWrap);
         setContentView(root);
 
         switch (page) {
@@ -218,14 +215,17 @@ currentPage = page;
     }
 
     private void navItem(LinearLayout nav, String glyph, String label, String page) {
+        boolean active = page.equals(currentPage);
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
-        TextView icon = text(glyph, 21, page.equals(currentPage) ? GREEN : MUTED, true);
+        item.setPadding(dp(3), dp(6), dp(3), dp(6));
+        TextView icon = text(glyph, 20, active ? GREEN : MUTED, true);
         icon.setGravity(Gravity.CENTER);
         item.addView(icon);
-        TextView caption = text(label, 9, page.equals(currentPage) ? GREEN : MUTED, true);
+        TextView caption = text(label, 9, active ? GREEN : MUTED, active);
         caption.setGravity(Gravity.CENTER);
         item.addView(caption);
+        if (active) item.setBackground(shape(SOFT_GREEN, 14));
         nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
         item.setOnClickListener(v -> showShell(page));
     }
