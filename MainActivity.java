@@ -3,16 +3,12 @@ package in.jdps.school;
 import android.app.*;
 import android.os.*;
 import android.content.*;
-import android.content.res.ColorStateList;
 import android.graphics.*;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import android.text.Layout;
-import android.text.StaticLayout;
-import android.text.TextPaint;
 import androidx.core.content.FileProvider;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -21,120 +17,615 @@ import java.util.*;
 import org.json.*;
 
 public class MainActivity extends Activity {
-    private static final String PREF="jdps_store";
-    private static final String STAFF_PASSWORD="ALOK29"; // Replace with secure server-side authentication before production.
-    private final int GREEN=Color.rgb(0,133,65), DARK=Color.rgb(0,83,47), DEEP=Color.rgb(0,65,39), YELLOW=Color.rgb(255,211,0), BG=Color.rgb(247,250,246), INK=Color.rgb(35,49,41), MUTED=Color.rgb(111,125,116), WHITE=Color.WHITE;
+    private static final String PREF = "jdps_store";
+    private static final String STAFF_PASSWORD = "ALOK29";
+    private static final int GREEN = Color.rgb(0, 126, 66);
+    private static final int DARK = Color.rgb(0, 76, 45);
+    private static final int DEEP = Color.rgb(0, 48, 31);
+    private static final int YELLOW = Color.rgb(255, 211, 55);
+    private static final int BG = Color.rgb(246, 249, 243);
+    private static final int MUTED = Color.rgb(111, 124, 115);
     private LinearLayout root, body;
-    private String currentPage="home";
+    private String currentPage = "login";
+    private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
+    private boolean navigatingBack = false;
 
-    @Override public void onCreate(Bundle state){super.onCreate(state);getWindow().setStatusBarColor(DEEP);getWindow().setNavigationBarColor(DEEP);getWindow().getDecorView().setSystemUiVisibility(0);showLogin();}
-    private GradientDrawable shape(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));return d;}
-    private GradientDrawable outline(int color,int radius,int stroke){GradientDrawable d=shape(color,radius);d.setStroke(dp(1),stroke);return d;}
-    private int dp(float v){return (int)(v*getResources().getDisplayMetrics().density+.5f);}
-    private LinearLayout col(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
-    private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    private TextView txt(String s,int size,int color,boolean bold){TextView t=new TextView(this);t.setText(s);t.setTextSize(size);t.setTextColor(color);if(bold)t.setTypeface(android.graphics.Typeface.DEFAULT,android.graphics.Typeface.BOLD);t.setIncludeFontPadding(true);return t;}
-    private LinearLayout.LayoutParams lp(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
-    private void showLogin(){
-        LinearLayout page=col(); page.setGravity(Gravity.CENTER); page.setPadding(dp(24),dp(30),dp(24),dp(26)); page.setBackgroundColor(BG);
-        LinearLayout top=col(); top.setGravity(Gravity.CENTER); top.setPadding(dp(22),dp(26),dp(22),dp(24)); top.setBackground(shape(WHITE,28));
-        ImageView logo=new ImageView(this); logo.setImageResource(R.mipmap.ic_launcher); logo.setScaleType(ImageView.ScaleType.FIT_CENTER); top.addView(logo,lp(150,150));
-        TextView title=txt("Junior Delhi Public School",25,DARK,true); title.setGravity(Gravity.CENTER); title.setPadding(0,dp(14),0,0); top.addView(title,lp(-1,-2));
-        TextView sub=txt("STAFF PORTAL  •  LALGANJ, VAISHALI",11,GREEN,true); sub.setGravity(Gravity.CENTER); sub.setPadding(0,dp(7),0,dp(22)); top.addView(sub,lp(-1,-2));
-        TextView welcome=txt("Welcome back",20,INK,true); welcome.setGravity(Gravity.CENTER); top.addView(welcome,lp(-1,-2));
-        TextView help=txt("Sign in to manage school activities",13,MUTED,false); help.setGravity(Gravity.CENTER); help.setPadding(0,dp(5),0,dp(18)); top.addView(help,lp(-1,-2));
-        EditText pass=new EditText(this); pass.setSingleLine(true); pass.setHint("Enter staff password"); pass.setInputType(129); pass.setTextSize(16); pass.setPadding(dp(16),dp(8),dp(16),dp(8)); pass.setBackground(outline(BG,14,Color.rgb(226,235,227))); top.addView(pass,lp(-1,54));
-        Button login=button("Login to JDPS  →"); LinearLayout.LayoutParams bp=lp(-1,54); bp.topMargin=dp(16); top.addView(login,bp);
-        login.setOnClickListener(v->{hideKeyboard(pass); if(STAFF_PASSWORD.equals(pass.getText().toString()))showShell("home"); else toast("Incorrect password. Please try again.");});
-        TextView note=txt("🔒  Authorized school staff only",12,MUTED,false); note.setGravity(Gravity.CENTER); note.setPadding(0,dp(18),0,0); top.addView(note);
-        page.addView(top,lp(-1,-2)); TextView footer=txt("GREAT PLACE TO GROW",11,GREEN,true); footer.setGravity(Gravity.CENTER); footer.setPadding(0,dp(22),0,0); page.addView(footer); setContentView(page);
+    @Override public void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().setStatusBarColor(DEEP);
+        getWindow().setNavigationBarColor(DEEP);
+        if (Build.VERSION.SDK_INT >= 21) getWindow().getDecorView().setSystemUiVisibility(0);
+        showLogin();
     }
-    private void hideKeyboard(View v){try{((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(v.getWindowToken(),0);}catch(Exception ignored){}}
-    private void showShell(String page){
-        currentPage=page; root=col(); root.setBackgroundColor(BG);
-        LinearLayout header=row(); header.setPadding(dp(17),dp(12),dp(17),dp(12)); header.setBackgroundColor(GREEN);
-        ImageView logo=new ImageView(this); logo.setImageResource(R.mipmap.ic_launcher); logo.setScaleType(ImageView.ScaleType.FIT_CENTER); header.addView(logo,lp(46,46));
-        LinearLayout brand=col(); brand.setPadding(dp(11),0,0,0); brand.addView(txt("Junior DPS",21,WHITE,true)); brand.addView(txt("SCHOOL STAFF PORTAL",10,Color.rgb(232,255,239),true)); header.addView(brand,new LinearLayout.LayoutParams(0,-2,1));
-        TextView badge=txt("STAFF",10,DARK,true); badge.setGravity(Gravity.CENTER); badge.setPadding(dp(12),dp(8),dp(12),dp(8)); badge.setBackground(shape(YELLOW,18)); header.addView(badge); root.addView(header,lp(-1,-2));
-        ScrollView scroll=new ScrollView(this); scroll.setFillViewport(false); scroll.setClipToPadding(false); body=col(); body.setPadding(dp(16),dp(17),dp(16),dp(24)); scroll.addView(body); root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        LinearLayout nav=row(); nav.setPadding(dp(4),dp(7),dp(4),dp(7)); nav.setBackgroundColor(WHITE); nav.setElevation(dp(10));
-        navItem(nav,"⌂","Home","home"); navItem(nav,"＋","Admission","admission"); navItem(nav,"✎","Notice","notice"); navItem(nav,"♧","Our Team","staff"); navItem(nav,"⚙","Admin","admin"); root.addView(nav,lp(-1,62)); setContentView(root);
-        switch(page){case "admission":admissionPage();break;case "notice":noticePage();break;case "staff":staffPage();break;case "parents":parentsPage();break;case "admin":adminPage();break;default:homePage();}
+
+    private int dp(float v) {
+        return (int)(v * getResources().getDisplayMetrics().density + 0.5f);
     }
-    private void navItem(LinearLayout nav,String glyph,String label,String page){LinearLayout item=col();item.setGravity(Gravity.CENTER);int color=page.equals(currentPage)?GREEN:MUTED;TextView a=txt(glyph,21,color,true);a.setGravity(Gravity.CENTER);item.addView(a);TextView b=txt(label,10,color,true);b.setGravity(Gravity.CENTER);item.addView(b);nav.addView(item,new LinearLayout.LayoutParams(0,-1,1));item.setOnClickListener(v->showShell(page));}
-    private void homePage(){
-        TextView hello=txt("GOOD DAY, SCHOOL TEAM",11,GREEN,true); hello.setPadding(dp(2),dp(2),0,dp(9)); body.addView(hello);
-        LinearLayout hero=col(); hero.setPadding(dp(20),dp(21),dp(20),dp(20)); hero.setBackground(shape(DEEP,24));
-        TextView eyebrow=txt("GREAT PLACE TO GROW",11,YELLOW,true); hero.addView(eyebrow);
-        TextView welcome=txt("Everything your\nschool needs, in one place.",25,WHITE,true); welcome.setPadding(0,dp(10),0,dp(9)); hero.addView(welcome);
-        hero.addView(txt("Junior Delhi Public School  •  Lalganj",12,Color.rgb(232,245,235),false));
-        LinearLayout pill=row(); pill.setPadding(dp(12),dp(8),dp(12),dp(8)); pill.setBackground(shape(Color.rgb(0,99,55),18)); LinearLayout.LayoutParams pp=lp(-2,-2); pp.topMargin=dp(15); hero.addView(pill,pp); pill.addView(txt("●  STAFF ACCESS",10,YELLOW,true)); body.addView(hero);
-        section("Quick access"); LinearLayout r=row(); tile(r,"Admission","New student entry","＋",()->showShell("admission")); tile(r,"Notice Maker","Create & share notice","✎",()->showShell("notice")); body.addView(r);
-        LinearLayout r2=row(); tile(r2,"Parent Contacts","Import & share","☎",()->showShell("parents")); tile(r2,"Our Team","Meet our staff","♧",()->showShell("staff")); body.addView(r2);
-        section("School overview"); LinearLayout stats=row(); stat(stats,"2024","Established"); stat(stats,"CBSE","Board"); stat(stats,"PG–8","Classes"); body.addView(stats);
-        section("School information");
-        LinearLayout info=col(); info.setPadding(dp(16),dp(16),dp(16),dp(16)); info.setBackground(shape(WHITE,18));
-        info.addView(txt("Junior Delhi Public School",16,DARK,true)); TextView address=txt("Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nMedium: English\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar\nContact: 7033703370",13,INK,false); address.setLineSpacing(dp(4),1f); address.setPadding(0,dp(9),0,0); info.addView(address); body.addView(info);
-        TextView foot=txt("A place to learn, grow and discover.",12,MUTED,false); foot.setGravity(Gravity.CENTER); foot.setPadding(0,dp(20),0,0); body.addView(foot);
+
+    private GradientDrawable shape(int color, int radius) {
+        GradientDrawable d = new GradientDrawable();
+        d.setColor(color);
+        d.setCornerRadius(dp(radius));
+        return d;
     }
-    private void stat(LinearLayout parent,String value,String label){LinearLayout c=col();c.setGravity(Gravity.CENTER);c.setPadding(dp(8),dp(13),dp(8),dp(13));c.setBackground(shape(WHITE,16));TextView v=txt(value,18,GREEN,true);v.setGravity(Gravity.CENTER);c.addView(v);TextView l=txt(label,10,MUTED,false);l.setGravity(Gravity.CENTER);c.addView(l);LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(3),0,dp(3),0);parent.addView(c,p);}
-    private void tile(LinearLayout parent,String title,String sub,String icon,Runnable action){LinearLayout c=col();c.setPadding(dp(14),dp(14),dp(10),dp(14));c.setBackground(outline(WHITE,18,Color.rgb(235,241,235)));TextView ic=txt(icon,25,GREEN,true);c.addView(ic);TextView t=txt(title,14,DARK,true);t.setPadding(0,dp(5),0,dp(2));c.addView(t);c.addView(txt(sub,10,MUTED,false));LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(0,-2,1);p.setMargins(dp(4),dp(5),dp(4),dp(5));parent.addView(c,p);c.setOnClickListener(v->action.run());}
-    private void section(String s){TextView t=txt(s,18,DARK,true);t.setPadding(dp(2),dp(19),0,dp(9));body.addView(t);}
-    private void cardText(String s){TextView t=txt(s,14,INK,false);t.setLineSpacing(dp(3),1f);t.setPadding(dp(15),dp(15),dp(15),dp(15));t.setBackground(shape(WHITE,16));body.addView(t);}
-    private EditText field(String hint){EditText e=new EditText(this);e.setHint(hint);e.setTextSize(15);e.setPadding(dp(14),dp(9),dp(14),dp(9));e.setBackground(outline(WHITE,13,Color.rgb(225,234,226)));LinearLayout.LayoutParams p=lp(-1,-2);p.bottomMargin=dp(10);body.addView(e,p);return e;}
-    private Button button(String s){Button b=new Button(this);b.setText(s);b.setTextColor(WHITE);b.setTextSize(14);b.setAllCaps(false);b.setTypeface(null,1);b.setBackground(shape(GREEN,14));b.setBackgroundTintList(ColorStateList.valueOf(GREEN));return b;}
-    private void admissionPage(){section("Admission registration");cardText("Enter student and guardian details. Records in this build are saved on this device.");EditText name=field("Student full name *"),dob=field("Date of birth"),cls=field("Applying for class"),father=field("Father's name"),mother=field("Mother's name"),mobile=field("Parent mobile number *"),address=field("Full address");Button save=button("SAVE ADMISSION RECORD");body.addView(save,lp(-1,52));save.setOnClickListener(v->{if(name.length()==0||mobile.length()==0){toast("Student name and parent mobile are required");return;}try{SharedPreferences p=getSharedPreferences(PREF,0);JSONArray a=new JSONArray(p.getString("registrations","[]"));JSONObject o=new JSONObject();o.put("student",val(name));o.put("dob",val(dob));o.put("class",val(cls));o.put("father",val(father));o.put("mother",val(mother));o.put("mobile",val(mobile));o.put("address",val(address));o.put("submitted",new Date().toString());a.put(o);p.edit().putString("registrations",a.toString()).apply();toast("Admission saved on this device");showShell("admin");}catch(Exception ex){toast("Could not save record");}});}
-    private void noticePage(){
-        section("Notice Maker"); cardText("Create a clean school notice in Hindi or English. The exported notice uses automatic line wrapping and expands vertically for longer text.");
-        EditText heading=field("Notice heading / शीर्षक"); EditText message=field("Write the complete notice here / पूरी सूचना लिखें"); message.setMinLines(8); message.setGravity(Gravity.TOP|Gravity.START); message.setInputType( android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE | android.text.InputType.TYPE_TEXT_FLAG_CAP_SENTENCES );
-        EditText date=field("Date / दिनांक (optional)"); Button preview=button("Generate & Share Notice  →"); body.addView(preview,lp(-1,54));
-        preview.setOnClickListener(v->{if(heading.length()==0||message.length()==0){toast("Please enter notice heading and message");return;}String dt=date.length()==0?new SimpleDateFormat("dd MMMM yyyy",Locale.getDefault()).format(new Date()):val(date);hideKeyboard(message);shareBitmap(makeNotice(val(heading),val(message),dt));});
+
+    private GradientDrawable outlined(int color, int radius, int stroke) {
+        GradientDrawable d = shape(color, radius);
+        d.setStroke(dp(1), stroke);
+        return d;
     }
-    private Bitmap makeNotice(String heading,String message,String date){
-        final int w=1080, margin=88, contentW=w-margin*2;
-        TextPaint bodyPaint=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-        bodyPaint.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));
-        bodyPaint.setTextSize(42); bodyPaint.setColor(INK);
-        TextPaint titlePaint=new TextPaint(Paint.ANTI_ALIAS_FLAG|Paint.SUBPIXEL_TEXT_FLAG);
-        titlePaint.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
-        titlePaint.setTextSize(54); titlePaint.setColor(DARK);
-        StaticLayout titleLayout=makeLayout(heading,titlePaint,contentW);
-        StaticLayout bodyLayout=makeLayout(message,bodyPaint,contentW);
-        int headerH=300, titleTop=headerH+70, bodyTop=titleTop+titleLayout.getHeight()+48;
-        int footerH=190, h=Math.max(1120,bodyTop+bodyLayout.getHeight()+footerH);
-        Bitmap bmp=Bitmap.createBitmap(w,h,Bitmap.Config.ARGB_8888);
-        Canvas c=new Canvas(bmp); c.drawColor(Color.rgb(255,255,251));
-        Paint p=new Paint(Paint.ANTI_ALIAS_FLAG);
-        p.setColor(GREEN); c.drawRect(0,0,w,headerH,p);
-        p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(49); p.setColor(YELLOW); c.drawText("JUNIOR DELHI PUBLIC SCHOOL",w/2,82,p);
-        p.setTextSize(30); p.setColor(WHITE); c.drawText("Lalganj  •  Vaishali  •  Bihar",w/2,142,p);
-        p.setTextSize(62); p.setColor(YELLOW); c.drawText("सूचना",w/2,244,p);
-        c.save(); c.translate(margin,titleTop); titleLayout.draw(c); c.restore();
-        c.save(); c.translate(margin,bodyTop); bodyLayout.draw(c); c.restore();
-        p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD)); p.setTextSize(34); p.setTextAlign(Paint.Align.RIGHT); p.setColor(GREEN);
-        c.drawText("दिनांक: "+date,w-margin,h-104,p);
-        p.setColor(YELLOW); p.setStrokeWidth(9); c.drawLine(55,h-48,w-55,h-48,p);
-        return bmp;
+
+    private TextView text(String value, int size, int color, boolean bold) {
+        TextView t = new TextView(this);
+        t.setText(value);
+        t.setTextSize(size);
+        t.setTextColor(color);
+        if (bold) t.setTypeface(null, Typeface.BOLD);
+        t.setIncludeFontPadding(true);
+        return t;
     }
-    private StaticLayout makeLayout(String text,TextPaint paint,int width){
-        if(Build.VERSION.SDK_INT>=23){
-            return StaticLayout.Builder.obtain(text,0,text.length(),paint,width)
-                .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-                .setIncludePad(true)
-                .setLineSpacing(12f,1.0f)
-                .setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY)
-                .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
-                .build();
+
+    private LinearLayout column() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.VERTICAL);
+        return l;
+    }
+
+    private LinearLayout row() {
+        LinearLayout l = new LinearLayout(this);
+        l.setOrientation(LinearLayout.HORIZONTAL);
+        l.setGravity(Gravity.CENTER_VERTICAL);
+        return l;
+    }
+
+    private LinearLayout.LayoutParams lp(int w, int h) {
+        return new LinearLayout.LayoutParams(w < 0 ? w : dp(w), h < 0 ? h : dp(h));
+    }
+
+    private void showLogin() {
+        currentPage = "login";
+        pageHistory.clear();
+
+        LinearLayout page = column();
+        page.setGravity(Gravity.CENTER);
+        page.setPadding(dp(26), dp(28), dp(26), dp(28));
+        page.setBackgroundColor(BG);
+
+        LinearLayout logoWrap = column();
+        logoWrap.setGravity(Gravity.CENTER);
+        logoWrap.setBackground( shape(Color.WHITE, 28));
+        logoWrap.setElevation(dp(7));
+        ImageView logo = new ImageView(this);
+        int logoId = getResources().getIdentifier("ic_launcher", "mipmap", getPackageName());
+        if (logoId != 0) {
+            logo.setImageResource(logoId);
+            logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            logoWrap.addView(logo, lp(112, 112));
+        } else {
+            TextView monogram = text("JDPS", 30, GREEN, true);
+            monogram.setGravity(Gravity.CENTER);
+            logoWrap.addView(monogram, lp(112, 112));
         }
-        return new StaticLayout(text,paint,width,Layout.Alignment.ALIGN_NORMAL,1.0f,12f,true);
+        page.addView(logoWrap, lp(132, 132));
+
+        TextView title = text("Junior Delhi Public School", 25, DARK, true);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(22), 0, dp(5));
+        page.addView(title);
+
+        TextView subtitle = text("STAFF PORTAL  •  LALGANJ, VAISHALI", 12, GREEN, true);
+        subtitle.setGravity(Gravity.CENTER);
+        subtitle.setPadding(0, 0, 0, dp(28));
+        page.addView(subtitle);
+
+        TextView label = text("STAFF PASSWORD", 11, MUTED, true);
+        label.setPadding(dp(3), 0, 0, dp(7));
+        page.addView(label);
+
+        EditText pass = new EditText(this);
+        pass.setSingleLine(true);
+        pass.setHint("Enter staff password");
+        pass.setTextSize(16);
+        pass.setInputType(129);
+        pass.setPadding(dp(16), 0, dp(16), 0);
+        pass.setBackground(outlined(Color.WHITE, 15, Color.rgb(224, 232, 222)));
+        page.addView(pass, lp(-1, 54));
+
+        Button login = button("Login to staff portal");
+        LinearLayout.LayoutParams bp = lp(-1, 54);
+        bp.topMargin = dp(14);
+        page.addView(login, bp);
+        login.setOnClickListener(v -> {
+            if (STAFF_PASSWORD.equals(pass.getText().toString())) {
+                hideKeyboard(pass);
+                pageHistory.clear();
+                showShell("home");
+            } else {
+                pass.setError("Incorrect password");
+            }
+        });
+
+        TextView note = text("🔒  Authorized school staff only", 12, MUTED, false);
+        note.setGravity(Gravity.CENTER);
+        note.setPadding(0, dp(22), 0, 0);
+        page.addView(note);
+        setContentView(page);
     }
-    private void shareBitmap(Bitmap bmp){try{File f=new File(getCacheDir(),"jdps-notice-"+System.currentTimeMillis()+".png");FileOutputStream out=new FileOutputStream(f);bmp.compress(Bitmap.CompressFormat.PNG,100,out);out.flush();out.close();Uri uri=FileProvider.getUriForFile(this,"in.jdps.school.fileprovider",f);Intent i=new Intent(Intent.ACTION_SEND);i.setType("image/png");i.putExtra(Intent.EXTRA_STREAM,uri);i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);startActivity(Intent.createChooser(i,"Share JDPS notice"));}catch(Exception e){toast("Notice image could not be shared");}}
-    private void staffPage(){section("Our Team");TextView intro=txt("The people who make every day a great place to grow.",14,MUTED,false);intro.setPadding(dp(2),0,0,dp(14));body.addView(intro);ImageView photo=new ImageView(this);int id=getResources().getIdentifier("staff_team","drawable",getPackageName());if(id!=0)photo.setImageResource(id);photo.setScaleType(ImageView.ScaleType.CENTER_CROP);photo.setBackground(shape(WHITE,20));photo.setClipToOutline(true);LinearLayout.LayoutParams pp=lp(-1,285);pp.bottomMargin=dp(12);body.addView(photo,pp);TextView caption=txt("JUNIOR DELHI PUBLIC SCHOOL  •  OUR STAFF",12,GREEN,true);caption.setGravity(Gravity.CENTER);caption.setPadding(0,dp(7),0,dp(15));body.addView(caption);cardText("Our teachers and staff work together to support students, encourage curiosity and create a positive learning environment.");}
-    private void parentsPage(){section("Parent contacts");cardText("Import a CSV exported from Excel. This starter build stores contacts on this device. Choose WhatsApp from the Android share menu to share a prepared message.");Button imp=button("IMPORT PARENT NUMBERS (CSV)");body.addView(imp,lp(-1,52));imp.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);i.setType("text/*");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,42);});Button share=button("SHARE MESSAGE WITH PARENTS");LinearLayout.LayoutParams sp=lp(-1,52);sp.topMargin=dp(12);body.addView(share,sp);share.setOnClickListener(v->{Intent i=new Intent(Intent.ACTION_SEND);i.setType("text/plain");i.putExtra(Intent.EXTRA_TEXT,"Dear Parents,\nPlease find the latest notice from Junior Delhi Public School.\nRegards, JDPS");startActivity(Intent.createChooser(i,"Share using WhatsApp or another app"));});JSONArray a;try{a=new JSONArray(getSharedPreferences(PREF,0).getString("parent_numbers","[]"));}catch(Exception e){a=new JSONArray();}section("Saved contacts");cardText("Parent mobile numbers imported: "+a.length());}
-    @Override protected void onActivityResult(int req,int res,Intent data){super.onActivityResult(req,res,data);if(req==42&&res==RESULT_OK&&data!=null){try{InputStream in=getContentResolver().openInputStream(data.getData());BufferedReader br=new BufferedReader(new InputStreamReader(in,StandardCharsets.UTF_8));ArrayList<String> nums=new ArrayList<>();String line;while((line=br.readLine())!=null){for(String cell:line.split(",")){String n=cell.replaceAll("[^0-9+]","");if(n.matches("\\+?\\d{10,13}")&&!nums.contains(n))nums.add(n);}}br.close();JSONArray a=new JSONArray();for(String n:nums)a.put(n);getSharedPreferences(PREF,0).edit().putString("parent_numbers",a.toString()).apply();toast(nums.size()+" parent numbers imported");showShell("parents");}catch(Exception e){toast("Could not read CSV. Export Excel as CSV first.");}}}
-    private void adminPage(){section("Admin dashboard");SharedPreferences pref=getSharedPreferences(PREF,0);JSONArray a;try{a=new JSONArray(pref.getString("registrations","[]"));}catch(Exception e){a=new JSONArray();}cardText("Admission records saved on this phone: "+a.length());Button records=button("VIEW ADMISSION RECORDS");body.addView(records,lp(-1,50));records.setOnClickListener(v->showRecords());Button parent=button("PARENT CONTACTS");LinearLayout.LayoutParams p=lp(-1,50);p.topMargin=dp(10);body.addView(parent,p);parent.setOnClickListener(v->showShell("parents"));Button logout=button("LOG OUT");p=lp(-1,50);p.topMargin=dp(10);body.addView(logout,p);logout.setOnClickListener(v->showLogin());section("School profile");cardText("Junior Delhi Public School\nJalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar\nContact: 7033703370\n\nCloud sync is not configured. Admission records are stored locally on this device.");}
-    private void showRecords(){JSONArray a;try{a=new JSONArray(getSharedPreferences(PREF,0).getString("registrations","[]"));}catch(Exception e){a=new JSONArray();}StringBuilder s=new StringBuilder();for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null)s.append(i+1).append(". ").append(o.optString("student")).append(" • ").append(o.optString("class")).append("\nParent: ").append(o.optString("mobile")).append("\n\n");}new AlertDialog.Builder(this).setTitle("Admission records").setMessage(s.length()==0?"No records yet":s.toString()).setPositiveButton("Close",null).show();}
-    private String val(EditText e){return e.getText().toString().trim();}
-    private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
+
+    private void hideKeyboard(View v) {
+        try {
+            ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE))
+                .hideSoftInputFromWindow(v.getWindowToken(), 0);
+        } catch (Exception ignored) {}
+    }
+
+    private void showShell(String page) {
+        if (!navigatingBack && !"login".equals(currentPage) && !page.equals(currentPage)) {
+            pageHistory.push(currentPage);
+        }
+        navigatingBack = false;
+        currentPage = page;
+
+        root = column();
+        root.setBackgroundColor(BG);
+
+        // Premium compact app header
+        LinearLayout header = row();
+        header.setPadding(dp(17), dp(12), dp(17), dp(12));
+        header.setBackgroundColor(GREEN);
+
+        ImageView logo = new ImageView(this);
+        int logoId = getResources().getIdentifier("ic_launcher", "mipmap", getPackageName());
+        if (logoId != 0) logo.setImageResource(logoId);
+        else logo.setImageDrawable(null);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        logo.setBackground(shape(Color.WHITE, 13));
+        header.addView(logo, lp(46, 46));
+
+        LinearLayout titles = column();
+        titles.setPadding(dp(11), 0, 0, 0);
+        titles.addView(text("Junior DPS", 21, Color.WHITE, true));
+        titles.addView(text("STAFF MANAGEMENT", 10, Color.rgb(239,255,239), true));
+        header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
+
+        TextView badge = text("JDPS", 11, DARK, true);
+        badge.setGravity(Gravity.CENTER);
+        badge.setBackground(shape(YELLOW, 20));
+        header.addView(badge, lp(48, 30));
+        root.addView(header);
+
+        ScrollView scroll = new ScrollView(this);
+        scroll.setFillViewport(false);
+        body = column();
+        body.setPadding(dp(15), dp(15), dp(15), dp(22));
+        scroll.addView(body);
+        root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+
+        LinearLayout nav = row();
+        nav.setPadding(dp(3), dp(7), dp(3), dp(7));
+        nav.setBackgroundColor(Color.WHITE);
+        nav.setElevation(dp(9));
+        navItem(nav, "⌂", "Home", "home");
+        navItem(nav, "＋", "Admission", "admission");
+        navItem(nav, "✎", "Notice", "notice");
+        navItem(nav, "★", "Our Team", "staff");
+        navItem(nav, "⚙", "Admin", "admin");
+        root.addView(nav);
+
+        setContentView(root);
+        switch (page) {
+            case "admission": admissionPage(); break;
+            case "notice": noticePage(); break;
+            case "staff": staffPage(); break;
+            case "parents": parentsPage(); break;
+            case "admin": adminPage(); break;
+            default: homePage();
+        }
+    }
+
+    private void navItem(LinearLayout nav, String glyph, String label, String page) {
+        LinearLayout item = column();
+        item.setGravity(Gravity.CENTER);
+        boolean selected = page.equals(currentPage);
+        TextView icon = text(glyph, 21, selected ? GREEN : MUTED, true);
+        icon.setGravity(Gravity.CENTER);
+        item.addView(icon);
+        TextView caption = text(label, 9, selected ? GREEN : MUTED, true);
+        caption.setGravity(Gravity.CENTER);
+        item.addView(caption);
+        nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+        item.setOnClickListener(v -> {
+            if (!page.equals(currentPage)) showShell(page);
+        });
+    }
+
+    private void sectionTitle(String title, String subtitle) {
+        TextView t = text(title, 20, DARK, true);
+        t.setPadding(dp(2), dp(17), 0, dp(4));
+        body.addView(t);
+        if (subtitle != null && !subtitle.isEmpty()) {
+            TextView st = text(subtitle, 12, MUTED, false);
+            st.setPadding(dp(2), 0, 0, dp(10));
+            body.addView(st);
+        }
+    }
+
+    private void homePage() {
+        // Greeting strip
+        LinearLayout greeting = row();
+        greeting.setPadding(dp(15), dp(13), dp(15), dp(13));
+        greeting.setBackground(outlined(Color.WHITE, 17, Color.rgb(232,239,229)));
+        TextView greet = text("GOOD DAY, JDPS TEAM", 12, GREEN, true);
+        greeting.addView(greet, new LinearLayout.LayoutParams(0, -2, 1));
+        TextView date = text(new SimpleDateFormat("EEE, dd MMM", Locale.getDefault()).format(new Date()),
+                11, MUTED, true);
+        greeting.addView(date);
+        body.addView(greeting);
+
+        LinearLayout hero = column();
+        hero.setPadding(dp(20), dp(20), dp(20), dp(20));
+        hero.setBackground(shape(DARK, 23));
+        TextView tag = text("GREAT PLACE TO GROW", 11, YELLOW, true);
+        hero.addView(tag);
+        TextView welcome = text("Welcome to\nJunior Delhi Public School", 27, Color.WHITE, true);
+        welcome.setPadding(0, dp(10), 0, dp(8));
+        hero.addView(welcome);
+        hero.addView(text("Jalalpur Road  •  Lalganj  •  Vaishali, Bihar", 12, Color.WHITE, false));
+        TextView established = text("ESTABLISHED 2024     •     CBSE     •     ENGLISH MEDIUM", 10, YELLOW, true);
+        established.setPadding(0, dp(15), 0, 0);
+        hero.addView(established);
+        LinearLayout.LayoutParams hp = lp(-1, -2);
+        hp.topMargin = dp(13);
+        body.addView(hero, hp);
+
+        sectionTitle("Quick actions", "Your everyday school tools");
+        LinearLayout r1 = row();
+        tile(r1, "Admission", "Register a student", "＋", () -> showShell("admission"));
+        tile(r1, "Create Notice", "Hindi / English", "✎", () -> showShell("notice"));
+        body.addView(r1);
+        LinearLayout r2 = row();
+        tile(r2, "Parent Contacts", "Import & share", "☎", () -> showShell("parents"));
+        tile(r2, "Our Team", "Meet our staff", "★", () -> showShell("staff"));
+        body.addView(r2);
+
+        sectionTitle("School information", "Junior Delhi Public School • Lalganj");
+        cardText("Established: 2024\nBoard: CBSE  •  Medium: English\nClasses: Play Group to Class 8\nAddress: Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar\nContact: 7033703370");
+    }
+
+    private void tile(LinearLayout parent, String heading, String sub, String glyph, Runnable action) {
+        LinearLayout c = column();
+        c.setPadding(dp(15), dp(14), dp(12), dp(13));
+        c.setBackground(outlined(Color.WHITE, 19, Color.rgb(232,239,229)));
+        c.setElevation(dp(2));
+        TextView ic = text(glyph, 27, GREEN, true);
+        c.addView(ic);
+        TextView h = text(heading, 14, DARK, true);
+        h.setPadding(0, dp(6), 0, dp(2));
+        c.addView(h);
+        c.addView(text(sub, 10, MUTED, false));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(116), 1);
+        p.setMargins(dp(4), dp(5), dp(4), dp(5));
+        parent.addView(c, p);
+        c.setOnClickListener(v -> action.run());
+    }
+
+    private void cardText(String value) {
+        TextView t = text(value, 14, Color.rgb(54,64,56), false);
+        t.setPadding(dp(16), dp(15), dp(16), dp(15));
+        t.setBackground(outlined(Color.WHITE, 17, Color.rgb(232,239,229)));
+        body.addView(t);
+    }
+
+    private EditText field(String hint) {
+        EditText e = new EditText(this);
+        e.setHint(hint);
+        e.setTextSize(14);
+        e.setSingleLine(false);
+        e.setPadding(dp(14), dp(9), dp(14), dp(9));
+        e.setBackground(outlined(Color.WHITE, 13, Color.rgb(225,233,222)));
+        LinearLayout.LayoutParams p = lp(-1, -2);
+        p.bottomMargin = dp(10);
+        body.addView(e, p);
+        return e;
+    }
+
+    private String val(EditText e) { return e.getText().toString().trim(); }
+
+    private void admissionPage() {
+        sectionTitle("New admission", "Complete student and guardian details");
+        cardText("Admission records in this version are saved locally on this phone.");
+        EditText name = field("Student full name *");
+        EditText dob = field("Date of birth");
+        EditText cls = field("Applying for class");
+        EditText father = field("Father's name");
+        EditText mother = field("Mother's name");
+        EditText mobile = field("Parent mobile number *");
+        EditText address = field("Full address");
+        Button save = button("Save admission record");
+        LinearLayout.LayoutParams p = lp(-1, 52); p.topMargin = dp(4);
+        body.addView(save, p);
+        save.setOnClickListener(v -> {
+            if (name.length() == 0 || mobile.length() == 0) {
+                toast("Student name and parent mobile are required"); return;
+            }
+            try {
+                SharedPreferences pref = getSharedPreferences(PREF, 0);
+                JSONArray a = new JSONArray(pref.getString("registrations", "[]"));
+                JSONObject o = new JSONObject();
+                o.put("student", val(name)); o.put("dob", val(dob)); o.put("class", val(cls));
+                o.put("father", val(father)); o.put("mother", val(mother));
+                o.put("mobile", val(mobile)); o.put("address", val(address));
+                o.put("submitted", new Date().toString());
+                a.put(o);
+                pref.edit().putString("registrations", a.toString()).apply();
+                toast("Admission record saved on this phone");
+                showShell("admin");
+            } catch (Exception e) { toast("Could not save record"); }
+        });
+    }
+
+    private void noticePage() {
+        sectionTitle("Notice maker", "Create a shareable school notice");
+        cardText("Write your notice in Hindi or English. Preview is generated as an image for sharing.");
+        EditText heading = field("Notice heading / शीर्षक");
+        EditText message = field("Write full notice / पूरी सूचना लिखें");
+        message.setMinLines(7);
+        message.setGravity(Gravity.TOP | Gravity.START);
+        EditText date = field("Date / दिनांक (optional)");
+        Button share = button("Generate & share notice image");
+        body.addView(share, lp(-1, 54));
+        share.setOnClickListener(v -> {
+            if (heading.length() == 0 || message.length() == 0) {
+                toast("Enter notice heading and message"); return;
+            }
+            String dt = date.length() == 0
+                ? new SimpleDateFormat("dd-MM-yyyy", Locale.getDefault()).format(new Date())
+                : val(date);
+            shareBitmap(makeNotice(val(heading), val(message), dt));
+        });
+    }
+
+    private Bitmap makeNotice(String heading, String message, String date) {
+        int w = 1080, margin = 86, maxText = 908;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
+        p.setTextSize(43);
+        ArrayList<String> lines = wrap(message, p, maxText);
+        Paint hp = new Paint(Paint.ANTI_ALIAS_FLAG);
+        hp.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
+        hp.setTextSize(53);
+        ArrayList<String> heads = wrap(heading, hp, maxText);
+        int headerH = 300, bodyTop = headerH + 100 + heads.size() * 70 + 55, lineH = 66, footer = 190;
+        int h = Math.max(1100, bodyTop + lines.size() * lineH + footer);
+        Bitmap b = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
+        Canvas c = new Canvas(b); c.drawColor(Color.rgb(255,255,250));
+        p.setColor(GREEN); c.drawRect(0,0,w,headerH,p);
+        p.setTextAlign(Paint.Align.CENTER); p.setTypeface(Typeface.create("sans-serif",Typeface.BOLD));
+        p.setTextSize(52); p.setColor(YELLOW); c.drawText("JUNIOR DELHI PUBLIC SCHOOL",w/2,92,p);
+        p.setTextSize(31); p.setColor(Color.WHITE); c.drawText("Lalganj • Vaishali • Bihar",w/2,150,p);
+        p.setTextSize(62); p.setColor(YELLOW); c.drawText("सूचना",w/2,245,p);
+        hp.setColor(DARK); hp.setTextAlign(Paint.Align.CENTER);
+        int y = headerH + 95;
+        for (String line : heads) { c.drawText(line,w/2,y,hp); y += 70; }
+        p.setTextAlign(Paint.Align.LEFT); p.setColor(Color.rgb(45,50,45)); p.setTextSize(43); y = bodyTop;
+        for (String line : lines) { c.drawText(line,margin,y,p); y += lineH; }
+        p.setColor(GREEN); p.setTextSize(34); p.setTextAlign(Paint.Align.RIGHT);
+        c.drawText("दिनांक: " + date,w-margin,h-100,p);
+        p.setColor(YELLOW); p.setStrokeWidth(9); c.drawLine(55,h-48,w-55,h-48,p);
+        return b;
+    }
+
+    private ArrayList<String> wrap(String value, Paint p, int width) {
+        ArrayList<String> out = new ArrayList<>();
+        StringBuilder line = new StringBuilder();
+        for (String paragraph : value.split("\\n", -1)) {
+            String[] words = paragraph.split("\\s+");
+            for (String word : words) {
+                if (word.isEmpty()) continue;
+                String test = line.length() == 0 ? word : line + " " + word;
+                if (p.measureText(test) > width && line.length() > 0) {
+                    out.add(line.toString()); line.setLength(0); line.append(word);
+                } else {
+                    if (line.length() > 0) line.append(' ');
+                    line.append(word);
+                }
+            }
+            out.add(line.toString()); line.setLength(0);
+        }
+        return out;
+    }
+
+    private void shareBitmap(Bitmap bmp) {
+        try {
+            File f = new File(getCacheDir(), "jdps-notice.png");
+            FileOutputStream out = new FileOutputStream(f);
+            bmp.compress(Bitmap.CompressFormat.PNG, 100, out); out.close();
+            Uri uri = FileProvider.getUriForFile(this, "in.jdps.school.fileprovider", f);
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("image/png");
+            i.putExtra(Intent.EXTRA_STREAM, uri);
+            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(i, "Share JDPS notice"));
+        } catch (Exception e) { toast("Notice image could not be shared"); }
+    }
+
+    private void staffPage() {
+        sectionTitle("Our school team", "The people who make JDPS a great place to grow");
+        cardText("Our teachers and staff work together to support every student's learning and development.");
+        ImageView photo = new ImageView(this);
+        int id = getResources().getIdentifier("staff_team", "drawable", getPackageName());
+        if (id != 0) photo.setImageResource(id);
+        else {
+            TextView fallback = text("JDPS  •  OUR STAFF\nAdd staff_team image in app/src/main/res/drawable", 15, DARK, true);
+            fallback.setGravity(Gravity.CENTER);
+            fallback.setBackground(shape(Color.rgb(225,235,222),18));
+            body.addView(fallback, lp(-1,180));
+        }
+        if (id != 0) {
+            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            photo.setBackground(shape(Color.WHITE,18));
+            photo.setClipToOutline(true);
+            LinearLayout.LayoutParams pp = lp(-1,250);
+            pp.topMargin = dp(14); pp.bottomMargin = dp(10);
+            body.addView(photo,pp);
+        }
+        TextView caption = text("JDPS  •  OUR STAFF",15,DARK,true);
+        caption.setGravity(Gravity.CENTER);
+        caption.setPadding(0,dp(8),0,dp(12));
+        body.addView(caption);
+    }
+
+    private void parentsPage() {
+        sectionTitle("Parent contacts", "Import and share school communications");
+        cardText("Import a CSV exported from Excel. Numbers are stored on this phone. Choose WhatsApp from the Android share menu.");
+        Button importBtn = button("Import parent numbers (CSV)");
+        body.addView(importBtn,lp(-1,52));
+        importBtn.setOnClickListener(v -> {
+            Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            i.setType("text/*"); i.addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(i,42);
+        });
+        Button share = button("Share a message with parents");
+        LinearLayout.LayoutParams p = lp(-1,52); p.topMargin = dp(12);
+        body.addView(share,p);
+        share.setOnClickListener(v -> {
+            String msg = "Dear Parents,\nPlease find the latest notice from Junior Delhi Public School.\nRegards,\nJDPS";
+            Intent i = new Intent(Intent.ACTION_SEND);
+            i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT,msg);
+            startActivity(Intent.createChooser(i,"Share using WhatsApp or another app"));
+        });
+        JSONArray a;
+        try { a = new JSONArray(getSharedPreferences(PREF,0).getString("parent_numbers","[]")); }
+        catch (Exception e) { a = new JSONArray(); }
+        sectionTitle("Imported contacts",null);
+        cardText("Saved parent numbers on this phone: " + a.length());
+    }
+
+    @Override protected void onActivityResult(int req, int res, Intent data) {
+        super.onActivityResult(req,res,data);
+        if (req == 42 && res == RESULT_OK && data != null) {
+            try {
+                InputStream in = getContentResolver().openInputStream(data.getData());
+                BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+                ArrayList<String> nums = new ArrayList<>();
+                String line;
+                while ((line = br.readLine()) != null) {
+                    for (String cell : line.split(",")) {
+                        String n = cell.replaceAll("[^0-9+]","");
+                        if (n.matches("\\+?\\d{10,13}") && !nums.contains(n)) nums.add(n);
+                    }
+                }
+                br.close();
+                JSONArray a = new JSONArray();
+                for (String n : nums) a.put(n);
+                getSharedPreferences(PREF,0).edit().putString("parent_numbers",a.toString()).apply();
+                toast(nums.size() + " parent numbers imported");
+                showShell("parents");
+            } catch (Exception e) { toast("Could not read CSV. Export Excel as CSV first."); }
+        }
+    }
+
+    private void adminPage() {
+        sectionTitle("Admin dashboard", "Staff-only school management");
+        SharedPreferences pref = getSharedPreferences(PREF,0);
+        JSONArray a;
+        try { a = new JSONArray(pref.getString("registrations","[]")); }
+        catch (Exception e) { a = new JSONArray(); }
+        JSONArray contacts;
+        try { contacts = new JSONArray(pref.getString("parent_numbers","[]")); }
+        catch (Exception e) { contacts = new JSONArray(); }
+        LinearLayout stats = row();
+        statCard(stats,"ADMISSIONS",String.valueOf(a.length()));
+        statCard(stats,"PARENT CONTACTS",String.valueOf(contacts.length()));
+        body.addView(stats);
+
+        Button records = button("View admission records");
+        LinearLayout.LayoutParams p = lp(-1,50); p.topMargin = dp(12);
+        body.addView(records,p);
+        records.setOnClickListener(v -> showRecords());
+
+        Button school = button("School profile");
+        p = lp(-1,50); p.topMargin = dp(10);
+        body.addView(school,p);
+        school.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle("Junior Delhi Public School")
+            .setMessage("Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nPhone: 7033703370\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar")
+            .setPositiveButton("OK",null).show());
+
+        Button logout = button("Logout");
+        p = lp(-1,50); p.topMargin = dp(10);
+        body.addView(logout,p);
+        logout.setOnClickListener(v -> showLogin());
+
+        sectionTitle("Cloud connectivity",null);
+        cardText("Google Sheets sync is not configured yet. A secure Apps Script endpoint or backend is required before records can sync online.");
+    }
+
+    private void statCard(LinearLayout parent, String label, String value) {
+        LinearLayout c = column();
+        c.setPadding(dp(12),dp(14),dp(12),dp(14));
+        c.setBackground(outlined(Color.WHITE,16,Color.rgb(232,239,229)));
+        TextView v = text(value,25,GREEN,true);
+        c.addView(v);
+        TextView l = text(label,9,MUTED,true);
+        l.setPadding(0,dp(3),0,0);
+        c.addView(l);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0,dp(78),1);
+        p.setMargins(dp(3),dp(5),dp(3),dp(5));
+        parent.addView(c,p);
+    }
+
+    private void showRecords() {
+        JSONArray a;
+        try { a = new JSONArray(getSharedPreferences(PREF,0).getString("registrations","[]")); }
+        catch (Exception e) { a = new JSONArray(); }
+        StringBuilder s = new StringBuilder();
+        for (int i=0;i<a.length();i++) {
+            JSONObject o = a.optJSONObject(i);
+            if (o != null) s.append(i+1).append(". ").append(o.optString("student"))
+                .append(" • ").append(o.optString("class"))
+                .append("\nParent: ").append(o.optString("mobile")).append("\n\n");
+        }
+        new AlertDialog.Builder(this).setTitle("Admission records")
+            .setMessage(s.length()==0 ? "No records yet" : s.toString())
+            .setPositiveButton("Close",null).show();
+    }
+
+    private Button button(String label) {
+        Button b = new Button(this);
+        b.setText(label);
+        b.setTextColor(DARK);
+        b.setTextSize(14);
+        b.setAllCaps(false);
+        b.setTypeface(null,Typeface.BOLD);
+        b.setBackground(shape(YELLOW,15));
+        b.setPadding(dp(12),0,dp(12),0);
+        return b;
+    }
+
+    private void toast(String s) {
+        Toast.makeText(this,s,Toast.LENGTH_LONG).show();
+    }
+
+    @Override public void onBackPressed() {
+        if ("login".equals(currentPage)) {
+            super.onBackPressed();
+            return;
+        }
+        if (!pageHistory.isEmpty()) {
+            String previous = pageHistory.pop();
+            navigatingBack = true;
+            showShell(previous);
+        } else if (!"home".equals(currentPage)) {
+            navigatingBack = true;
+            showShell("home");
+        } else {
+            new AlertDialog.Builder(this)
+                .setTitle("Exit JDPS Staff App?")
+                .setMessage("Do you want to close the app?")
+                .setNegativeButton("Stay", (d,w) -> d.dismiss())
+                .setPositiveButton("Exit", (d,w) -> finish())
+                .show();
+        }
+    }
 }
