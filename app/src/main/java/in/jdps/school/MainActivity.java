@@ -422,7 +422,7 @@ private boolean navigatingBack = false;
         LinearLayout titles = column();
         titles.setPadding(dp(12), 0, 0, 0);
         titles.addView(text("Junior Delhi Public School", 15, DARK, true));
-        titles.addView(text("STAFF WORKSPACE  /  LALGANJ", 9, MUTED, true));
+        titles.addView(text("LALGANJ  •  VAISHALI, BIHAR", 9, MUTED, true));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
         TextView badge = text("STAFF", 9, GREEN, true);
         badge.setGravity(Gravity.CENTER);
@@ -548,39 +548,68 @@ private boolean navigatingBack = false;
     }
 
     private void homePage() {
-        TextView eyebrow = text("WELCOME TO YOUR SCHOOL DASHBOARD", 10, GREEN, true);
+        body.setPadding(dp(16), dp(16), dp(16), dp(26));
+
+        TextView eyebrow = text("JUNIOR DELHI PUBLIC SCHOOL", 10, Color.rgb(38, 112, 72), true);
+        eyebrow.setLetterSpacing(0.10f);
         eyebrow.setPadding(dp(2), 0, 0, dp(10));
         body.addView(eyebrow);
 
         LinearLayout hero = column();
-        hero.setPadding(dp(20), dp(22), dp(20), dp(22));
-        hero.setBackground(shape(GREEN, 24));
-        hero.addView(text("Hello, " + ("admin".equals(staffRole) ? "Admin" : "Teacher") + " 👋", 24, Color.WHITE, true));
-        TextView welcome = text("Everything you need to manage JDPS, in one place.", 13, Color.WHITE, false);
-        welcome.setPadding(0, dp(8), 0, 0);
-        hero.addView(welcome);
+        hero.setPadding(dp(18), dp(18), dp(18), dp(18));
+        hero.setBackground(outline(Color.WHITE, 24, Color.rgb(224, 231, 220)));
+        ImageView campus = new ImageView(this);
+        int campusId = getResources().getIdentifier("jdps_campus", "drawable", getPackageName());
+        if (campusId != 0) {
+            campus.setImageResource(campusId);
+            campus.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            campus.setBackground(shape(Color.rgb(238, 243, 232), 18));
+            campus.setClipToOutline(true);
+            hero.addView(campus, lp(-1, 156));
+        } else {
+            LinearLayout campusFallback = column();
+            campusFallback.setGravity(Gravity.CENTER);
+            campusFallback.setBackground(shape(Color.rgb(34, 103, 67), 18));
+            campusFallback.addView(text("JDPS  •  LALGANJ", 22, Color.WHITE, true));
+            campusFallback.addView(text("SCHOOL CAMPUS", 10, Color.rgb(255, 224, 130), true));
+            hero.addView(campusFallback, lp(-1, 156));
+        }
+        TextView name = text("Welcome to JDPS", 23, DARK, true);
+        name.setPadding(0, dp(15), 0, dp(4));
+        hero.addView(name);
+        hero.addView(text("A joyful place to learn, grow and shine.", 12, MUTED, false));
+        TextView role = text(("admin".equals(staffRole) ? "ADMINISTRATOR" : "TEACHER") + "  •  STAFF PORTAL", 10, Color.rgb(38, 112, 72), true);
+        role.setPadding(0, dp(12), 0, 0);
+        hero.addView(role);
         body.addView(hero);
 
-        sectionTitle("School workspace", "Choose an option to continue");
+        LinearLayout stats = row();
+        stats.setPadding(0, dp(12), 0, dp(6));
+        statCard(stats, "SCHOOL", "JDPS");
+        statCard(stats, "CLASSES", "PG–VIII");
+        statCard(stats, "MEDIUM", "English");
+        body.addView(stats);
+
+        sectionTitle("School Management", "Select a service");
         LinearLayout r1 = row();
-        dashboardTile(r1, "🎓", "Admission", "Student registration", () -> showShell("admission"));
-        dashboardTile(r1, "🎥", "Online Classes", "Google Meet schedule", () -> showOnlineClasses());
+        dashboardTile(r1, "🎓", "Admissions", "Student registration", () -> showShell("admission"));
+        dashboardTile(r1, "🎥", "Online Classes", "Class links & schedule", () -> showOnlineClasses());
         body.addView(r1);
         LinearLayout r2 = row();
-        dashboardTile(r2, "📚", "Homework", "Review student uploads", () -> loadHomeworkSubmissions());
-        dashboardTile(r2, "📢", "Create Notice", "Hindi / English notices", () -> showShell("notice"));
+        dashboardTile(r2, "📚", "Homework Review", "View student uploads", () -> loadHomeworkSubmissions());
+        dashboardTile(r2, "📢", "Notice Studio", "Create Hindi / English notices", () -> showShell("notice"));
         body.addView(r2);
         LinearLayout r3 = row();
-        dashboardTile(r3, "👨‍👩‍👧", "Parent Contacts", "Import and share", () -> showShell("parents"));
         dashboardTile(r3, "👩‍🏫", "Our Team", "School staff information", () -> showShell("staff"));
+        dashboardTile(r3, "🗂️", "Student Directory", "View registration records", () -> showRecords());
         body.addView(r3);
         LinearLayout r4 = row();
-        dashboardTile(r4, "🗂️", "Student Records", "View registrations", () -> showRecords());
-        dashboardTile(r4, "📲", "Share App", "Share JDPS app", () -> shareInstalledApk());
+        dashboardTile(r4, "👨‍👩‍👧", "Parent Connect", "Contact information", () -> showShell("parents"));
+        dashboardTile(r4, "📲", "Share JDPS", "Share school app", () -> shareInstalledApk());
         body.addView(r4);
 
-        sectionTitle("School profile", "Junior Delhi Public School • Lalganj");
-        cardText("CBSE • English Medium\nClasses: Play Group to Class 8\nAddress: Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nContact: 7033703370");
+        sectionTitle("School Information", "Junior Delhi Public School • Lalganj");
+        cardText("CBSE • English Medium\\nClasses: Play Group to Class 8\\nJalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\\nContact: 7033703370");
     }
 
     private void dashboardTile(LinearLayout parent, String glyph, String heading, String sub, Runnable action) {
@@ -1179,8 +1208,20 @@ private boolean navigatingBack = false;
             card.addView(text("Roll No. " + item.optString("rollNumber", "—") + " • " + item.optString("student") + " • " + item.optString("className"), 15, DARK, true));
             card.addView(text(item.optString("subject") + " • " + item.optString("homeworkDate"), 12, MUTED, false));
             JSONArray ids = new JSONArray();
-            String[] fileIds = item.optString("fileIds").split(",");
-            for (String id : fileIds) if (!id.trim().isEmpty()) ids.put(id.trim());
+            Object rawFileIds = item.opt("fileIds");
+            if (rawFileIds instanceof JSONArray) {
+                JSONArray returnedIds = (JSONArray) rawFileIds;
+                for (int k = 0; k < returnedIds.length(); k++) {
+                    String id = returnedIds.optString(k, "").trim();
+                    if (!id.isEmpty()) ids.put(id);
+                }
+            } else if (rawFileIds != null) {
+                String[] returnedIds = String.valueOf(rawFileIds).split(",");
+                for (String id : returnedIds) {
+                    id = id.trim();
+                    if (!id.isEmpty()) ids.put(id);
+                }
+            }
             card.addView(text(ids.length() + " photo(s)", 11, MUTED, false));
             for (int j = 0; j < ids.length(); j++) {
                 final String fileId = ids.optString(j);
