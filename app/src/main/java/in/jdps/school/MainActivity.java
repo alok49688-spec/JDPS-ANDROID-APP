@@ -93,6 +93,8 @@ private boolean navigatingBack = false;
     private android.speech.tts.TextToSpeech ttsHolder;
 
     private void showPublicHome() {
+        currentPage = "public";
+        pageHistory.clear();
         LinearLayout page = column();
         page.setPadding(dp(18), dp(18), dp(18), dp(12));
         page.setBackgroundColor(Color.rgb(239, 247, 255));
@@ -215,7 +217,10 @@ private boolean navigatingBack = false;
     }
 
     private void studentHomeworkPage() {
+        currentPage = "studentHomework";
         LinearLayout page = column(); page.setPadding(dp(20), dp(22), dp(20), dp(24)); page.setBackgroundColor(BG);
+        Button topBack = button("← Back"); page.addView(topBack, lp(110, 42));
+        topBack.setOnClickListener(v -> showPublicHome());
         page.addView(text("Submit Homework", 23, DARK, true));
         page.addView(text("Select your class and roll number. Your name will appear automatically.", 13, MUTED, false));
         Spinner cls = new Spinner(this);
@@ -768,9 +773,12 @@ private boolean navigatingBack = false;
     }
 
     private void showRegistrationPayment(String studentName, String parentMobile) {
+        currentPage = "registrationPayment";
         LinearLayout panel = column();
         panel.setPadding(dp(20), dp(18), dp(20), dp(18));
         panel.setBackgroundColor(BG);
+        Button topBack = button("← Back"); panel.addView(topBack, lp(110, 42));
+        topBack.setOnClickListener(v -> showPublicHome());
         TextView title = text("Registration submitted!", 22, DARK, true);
         panel.addView(title);
         TextView sub = text("Proceed with the registration payment for " + studentName + ".", 14, MUTED, false);
@@ -789,11 +797,14 @@ private boolean navigatingBack = false;
     }
 
     private void showPaymentMethods(String studentName, String parentMobile) {
+        currentPage = "paymentMethods";
         String upiId = "7079091036@ybl";
         String payee = "VIPUL KUMAR";
         LinearLayout panel = column();
         panel.setPadding(dp(20), dp(18), dp(20), dp(20));
         panel.setBackgroundColor(BG);
+        Button topBack = button("← Back"); panel.addView(topBack, lp(110, 42));
+        topBack.setOnClickListener(v -> showRegistrationPayment(studentName, parentMobile));
         panel.addView(text("Choose Payment Method", 22, DARK, true));
         panel.addView(text("Payee: " + payee + "\\nUPI ID: " + upiId + "\\nPayment number: 7079091036", 13, MUTED, false));
         String[] labels = {"🟢  Google Pay", "🔵  PhonePe", "🔷  Paytm"};
@@ -992,9 +1003,8 @@ private boolean navigatingBack = false;
         LinearLayout.LayoutParams listLp = lp(-1, -2);
         listLp.topMargin = dp(16);
         page.addView(list, listLp);
-        Button back = button("Back");
-        LinearLayout.LayoutParams backLp = lp(-1, 46);
-        backLp.topMargin = dp(14);
+        Button back = button("← Back");
+        LinearLayout.LayoutParams backLp = lp(110, 42);
         page.addView(back, backLp);
         back.setOnClickListener(v -> {
             if (staffSession) showShell("home");
@@ -1441,7 +1451,11 @@ private boolean navigatingBack = false;
 
 @Override
 public void onBackPressed() {
-    if (!pageHistory.isEmpty()) {
+    if ("studentHomework".equals(currentPage) || "registrationPayment".equals(currentPage)) {
+        showPublicHome();
+    } else if ("paymentMethods".equals(currentPage)) {
+        showPublicHome();
+    } else if (!pageHistory.isEmpty()) {
         String previousPage = pageHistory.pop();
         navigatingBack = true;
         showShell(previousPage);
