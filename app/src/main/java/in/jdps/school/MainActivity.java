@@ -40,7 +40,112 @@ private boolean navigatingBack = false;
         if (Build.VERSION.SDK_INT >= 21) {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
-        showLogin();
+        showPublicHome();
+    }
+
+    private void showPublicHome() {
+        LinearLayout page = column();
+        page.setPadding(dp(18), dp(18), dp(18), dp(24));
+        page.setBackgroundColor(Color.rgb(239, 247, 255));
+        LinearLayout top = row();
+        ImageView logo = new ImageView(this);
+        int logoId = getResources().getIdentifier("ic_launcher", "mipmap", getPackageName());
+        if (logoId != 0) logo.setImageResource(logoId);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        top.addView(logo, lp(52, 52));
+        LinearLayout school = column();
+        school.setPadding(dp(10), 0, 0, 0);
+        school.addView(text("Junior Delhi Public School", 16, DARK, true));
+        school.addView(text("Lalganj • Vaishali, Bihar", 11, MUTED, false));
+        top.addView(school, new LinearLayout.LayoutParams(0, -2, 1));
+        Button admin = button("Admin");
+        admin.setTextSize(11);
+        top.addView(admin, lp(72, 40));
+        admin.setOnClickListener(v -> requestAdminAccess());
+        page.addView(top);
+        LinearLayout hero = column();
+        hero.setPadding(dp(20), dp(22), dp(20), dp(22));
+        hero.setBackground(shape(Color.WHITE, 24));
+        hero.addView(text("Welcome to JDPS! 🌈", 25, Color.rgb(35, 75, 125), true));
+        TextView sub = text("Learn • Play • Grow • Shine", 13, MUTED, true);
+        sub.setPadding(0, dp(7), 0, 0);
+        hero.addView(sub);
+        LinearLayout.LayoutParams hp = lp(-1, -2); hp.topMargin = dp(18);
+        page.addView(hero, hp);
+        TextView prompt = text("What would you like to do today?", 17, DARK, true);
+        prompt.setPadding(dp(3), dp(22), 0, dp(10));
+        page.addView(prompt);
+        LinearLayout first = row();
+        publicTile(first, "👩‍🏫", "Teacher Login", "Check homework & manage classes", () -> requestTeacherAccess());
+        publicTile(first, "🎥", "Online Class", "Join your class meeting", () -> showOnlineClasses());
+        page.addView(first);
+        LinearLayout second = row();
+        publicTile(second, "📸", "Submit Homework", "Send your notebook pages", () -> studentHomeworkPage());
+        publicTile(second, "📝", "Student Registration", "Register and pay ₹500", () -> showShell("admission"));
+        page.addView(second);
+        TextView footer = text("A happy place for every young learner 💙", 12, MUTED, false);
+        footer.setGravity(Gravity.CENTER); footer.setPadding(0, dp(22), 0, 0); page.addView(footer);
+        setContentView(page);
+    }
+
+    private void publicTile(LinearLayout parent, String icon, String title, String desc, Runnable action) {
+        LinearLayout card = column(); card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(15), dp(12), dp(15));
+        card.setBackground(outline(Color.WHITE, 20, Color.rgb(222, 234, 247)));
+        card.addView(text(icon, 31, DARK, true));
+        TextView heading = text(title, 14, DARK, true); heading.setPadding(0, dp(8), 0, dp(3)); card.addView(heading);
+        card.addView(text(desc, 10, MUTED, false));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(150), 1);
+        p.setMargins(dp(4), dp(5), dp(4), dp(5)); parent.addView(card, p);
+        card.setOnClickListener(v -> action.run());
+    }
+
+    private void requestTeacherAccess() {
+        EditText password = new EditText(this); password.setSingleLine(true);
+        password.setHint("Teacher password"); password.setInputType(129);
+        new AlertDialog.Builder(this).setTitle("Teacher Login").setView(password)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Login", (d, w) -> {
+                if ("ALOK29".equals(password.getText().toString())) showShell("home");
+                else toast("Incorrect teacher password");
+            }).show();
+    }
+
+    private void requestAdminAccess() {
+        EditText password = new EditText(this); password.setSingleLine(true);
+        password.setHint("Admin password"); password.setInputType(129);
+        new AlertDialog.Builder(this).setTitle("Admin Panel").setView(password)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue", (d, w) -> {
+                if ("ADMIN29".equals(password.getText().toString())) showShell("admin");
+                else toast("Incorrect admin password");
+            }).show();
+    }
+
+    private void studentHomeworkPage() {
+        LinearLayout page = column(); page.setPadding(dp(20), dp(22), dp(20), dp(24)); page.setBackgroundColor(BG);
+        page.addView(text("Submit Homework", 23, DARK, true));
+        page.addView(text("Select your class and enter your details before choosing notebook photos.", 13, MUTED, false));
+        Spinner cls = new Spinner(this);
+        String[] classes = {"Select class", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8"};
+        cls.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, classes));
+        page.addView(cls, lp(-1, 52));
+        EditText student = new EditText(this); student.setHint("Student name"); page.addView(student, lp(-1, 52));
+        EditText roll = new EditText(this); roll.setHint("Roll number"); roll.setInputType(2); page.addView(roll, lp(-1, 52));
+        Spinner subject = new Spinner(this);
+        String[] subjects = {"Select subject", "English", "Hindi", "Mathematics", "Science", "Social Studies", "Computer"};
+        subject.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, subjects));
+        page.addView(subject, lp(-1, 52));
+        Button camera = button("Choose homework page photo"); page.addView(camera, lp(-1, 52));
+        camera.setOnClickListener(v -> {
+            if (cls.getSelectedItemPosition() == 0 || student.length() == 0 || subject.getSelectedItemPosition() == 0) {
+                toast("Please select class, subject and enter student name first"); return;
+            }
+            Intent pick = new Intent(Intent.ACTION_GET_CONTENT); pick.setType("image/*");
+            startActivityForResult(Intent.createChooser(pick, "Choose homework page photo"), 44);
+        });
+        Button back = button("Back to Home"); LinearLayout.LayoutParams bp = lp(-1, 48); bp.topMargin = dp(12);
+        page.addView(back, bp); back.setOnClickListener(v -> showPublicHome()); setContentView(page);
     }
 
     private GradientDrawable shape(int color, int radius) {
@@ -238,7 +343,10 @@ private boolean navigatingBack = false;
         item.addView(caption);
         if (active) item.setBackground(shape(SOFT_GREEN, 13));
         nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
-        item.setOnClickListener(v -> showShell(page));
+        item.setOnClickListener(v -> {
+            if ("admin".equals(page)) requestAdminAccess();
+            else showShell(page);
+        });
     }
 
     private void navItemShare(LinearLayout nav) {
@@ -705,7 +813,7 @@ private boolean navigatingBack = false;
         page.addView(back, backLp);
         back.setOnClickListener(v -> {
             if (currentPage != null && !"home".equals(currentPage)) showShell("home");
-            else showLogin();
+            else showPublicHome();
         });
         setContentView(page);
         loadOnlineClassLinks(list);
@@ -857,7 +965,7 @@ private boolean navigatingBack = false;
         Button logout = button("Logout");
         LinearLayout.LayoutParams lp = lp(-1, 48); lp.topMargin = dp(10);
         body.addView(logout, lp);
-        logout.setOnClickListener(v -> showLogin());
+        logout.setOnClickListener(v -> showPublicHome());
     }
 
     private void statCard(LinearLayout parent, String label, String value) {
