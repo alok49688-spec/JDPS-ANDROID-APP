@@ -1,7 +1,7 @@
 
 
 name: Build JDPS V3 APK
-# Build the latest JDPS app, including the complete paid invoice receipt.
+# Build the latest JDPS app, including class-wise online Google Meet access.
 
 on:
   workflow_dispatch:
