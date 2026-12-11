@@ -1176,7 +1176,7 @@ private boolean navigatingBack = false;
             LinearLayout card = column(); card.setPadding(dp(14), dp(12), dp(14), dp(12));
             card.setBackground(outline(Color.WHITE, 16, LINE));
             LinearLayout.LayoutParams cp = lp(-1, -2); cp.bottomMargin = dp(9); body.addView(card, cp);
-            card.addView(text(item.optString("student") + " • " + item.optString("className"), 15, DARK, true));
+            card.addView(text("Roll No. " + item.optString("rollNumber", "—") + " • " + item.optString("student") + " • " + item.optString("className"), 15, DARK, true));
             card.addView(text(item.optString("subject") + " • " + item.optString("homeworkDate"), 12, MUTED, false));
             JSONArray ids = new JSONArray();
             String[] fileIds = item.optString("fileIds").split(",");
