@@ -38,6 +38,7 @@ private boolean navigatingBack = false;
     private final ArrayList<Uri> pendingHomeworkUris = new ArrayList<>();
     private String staffRole = "teacher";
     private String staffPassword = "";
+    private boolean staffSession = false;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(24, 31, 54));
@@ -112,7 +113,7 @@ private boolean navigatingBack = false;
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Login", (d, w) -> {
                 if ("ALOK29".equals(password.getText().toString())) {
-                    staffRole = "teacher"; staffPassword = password.getText().toString();
+                    staffRole = "teacher"; staffPassword = password.getText().toString(); staffSession = true;
                     getSharedPreferences(PREF, 0).edit().putString("staff_role", staffRole).putString("staff_password", staffPassword).apply();
                     showShell("home");
                 } else toast("Incorrect teacher password");
@@ -126,7 +127,7 @@ private boolean navigatingBack = false;
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue", (d, w) -> {
                 if ("ADMIN29".equals(password.getText().toString())) {
-                    staffRole = "admin"; staffPassword = password.getText().toString();
+                    staffRole = "admin"; staffPassword = password.getText().toString(); staffSession = true;
                     getSharedPreferences(PREF, 0).edit().putString("staff_role", staffRole).putString("staff_password", staffPassword).apply();
                     showShell("admin");
                 } else toast("Incorrect admin password");
@@ -388,6 +389,7 @@ private boolean navigatingBack = false;
         logout.setOnClickListener(v -> {
             pageHistory.clear();
             staffPassword = "";
+            staffSession = false;
             currentPage = "public";
             showPublicHome();
         });
@@ -813,7 +815,7 @@ private boolean navigatingBack = false;
         backLp.topMargin = dp(14);
         page.addView(back, backLp);
         back.setOnClickListener(v -> {
-            if (currentPage != null && !"home".equals(currentPage)) showShell("home");
+            if (staffSession) showShell("home");
             else showPublicHome();
         });
         setContentView(page);
