@@ -1392,7 +1392,7 @@ private boolean navigatingBack = false;
         body.removeAllViews();
         sectionTitle(selectedReviewClass + " • " + selectedReviewSubject, rows.length() + " submissions");
         Button changeSelection = button("Change Class / Subject");
-        LinearLayout changeLp = lp(-1, 42); changeLp.bottomMargin = dp(10);
+        LinearLayout.LayoutParams changeLp = lp(-1, 42); changeLp.bottomMargin = dp(10);
         body.addView(changeSelection, changeLp);
         changeSelection.setOnClickListener(v -> showShell("homeworkClass"));
         if (rows.length() == 0) {
