@@ -2,5 +2,12 @@
   publish = "web"
   functions = "netlify/functions"
 
+[build.environment]
+  # The Android app source intentionally contains its existing Apps Script endpoint/key.
+  # Netlify's secret scanner otherwise blocks the web deploy when the same values are
+  # configured as server-side environment variables. The Android source is already
+  # part of the public repository; this excludes only that source file from this scan.
+  SECRETS_SCAN_OMIT_PATHS = "app/src/main/java/in/jdps/school/MainActivity.java"
+
 [functions]
   node_bundler = "esbuild"
