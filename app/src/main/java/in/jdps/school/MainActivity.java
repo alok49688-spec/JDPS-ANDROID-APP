@@ -668,7 +668,7 @@ private boolean navigatingBack = false;
 
         LinearLayout services = row();
         dashboardTile(services, "📚", "Homework Review", "Review student submissions", () -> loadHomeworkSubmissions());
-        dashboardTile(services, "🗓️", "Schedule Online Class", "Create and manage class links", () -> showOnlineClasses());
+        dashboardTile(services, "🗓️", "Schedule Online Class", "Create a new class meeting", () -> showAddMeetingLinks());
         body.addView(services);
 
         TextView note = text("Authorized teacher access", 10, MUTED, false);
