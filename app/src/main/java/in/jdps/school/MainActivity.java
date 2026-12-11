@@ -831,7 +831,7 @@ private boolean navigatingBack = false;
 
     private void loadOnlineClassLinks(LinearLayout list) {
         list.removeAllViews();
-        TextView loading = text("Loading class meeting links...", 13, MUTED, false);
+        TextView loading = text("Loading scheduled classes...", 13, MUTED, false);
         list.addView(loading);
         new Thread(() -> {
             try {
@@ -840,61 +840,70 @@ private boolean navigatingBack = false;
                 JSONObject result = new JSONObject(httpRequest(url, null));
                 if (!"success".equals(result.optString("status")))
                     throw new Exception(result.optString("message", "Could not load classes"));
-                JSONObject links = result.optJSONObject("meetings");
-                runOnUiThread(() -> renderOnlineClassLinks(list, links));
+                JSONArray meetings = result.optJSONArray("meetings");
+                if (meetings == null) meetings = new JSONArray();
+                JSONArray rows = meetings;
+                runOnUiThread(() -> renderOnlineClassLinks(list, rows));
             } catch (Exception ex) {
                 runOnUiThread(() -> {
                     list.removeAllViews();
-                    TextView error = text("Could not load online classes. Please check the Apps Script Online Classes actions.", 12, MUTED, false);
-                    list.addView(error);
-                    renderOnlineClassLinks(list, new JSONObject());
+                    list.addView(text("Online class schedule is temporarily unavailable. Please try again later.", 12, MUTED, false));
                 });
             }
         }).start();
     }
 
-    private void renderOnlineClassLinks(LinearLayout list, JSONObject links) {
+    private void renderOnlineClassLinks(LinearLayout list, JSONArray meetings) {
         list.removeAllViews();
+        boolean any = false;
         for (String className : ONLINE_CLASS_NAMES) {
-            LinearLayout card = column();
-            card.setPadding(dp(15), dp(13), dp(15), dp(13));
-            card.setBackground(outline(Color.WHITE, 16, LINE));
+            LinearLayout classCard = column();
+            classCard.setPadding(dp(14), dp(12), dp(14), dp(12));
+            classCard.setBackground(outline(Color.WHITE, 16, LINE));
             LinearLayout.LayoutParams cp = lp(-1, -2);
-            cp.bottomMargin = dp(9);
-            list.addView(card, cp);
-            TextView title = text(className, 16, DARK, true);
-            card.addView(title);
-            String meeting = links == null ? "" : links.optString(className, "");
-            if (meeting != null && meeting.startsWith("https://")) {
-                TextView status = text("Live class link available", 11, Color.rgb(22, 130, 75), true);
-                status.setPadding(0, dp(4), 0, dp(7));
-                card.addView(status);
-                Button join = button("Join Live Class");
-                card.addView(join, lp(-1, 44));
+            cp.bottomMargin = dp(10);
+            list.addView(classCard, cp);
+            classCard.addView(text(className, 16, DARK, true));
+            int count = 0;
+            for (int i = 0; i < meetings.length(); i++) {
+                JSONObject m = meetings.optJSONObject(i);
+                if (m == null || !className.equalsIgnoreCase(m.optString("className"))) continue;
+                String meetUrl = m.optString("meetingUrl");
+                if (!meetUrl.startsWith("https://meet.google.com/")) continue;
+                any = true; count++;
+                TextView details = text(m.optString("subject", "Online Class") + " • " +
+                    m.optString("date", "") + " • " + m.optString("time", ""), 12, MUTED, false);
+                details.setPadding(0, dp(7), 0, dp(7));
+                classCard.addView(details);
+                Button join = button("Join Google Meet");
+                classCard.addView(join, lp(-1, 42));
                 join.setOnClickListener(v -> {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(meeting))); }
-                    catch (Exception e) { toast("Could not open meeting link"); }
+                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(meetUrl))); }
+                    catch (Exception e) { toast("Could not open Google Meet"); }
                 });
-            } else {
-                TextView status = text("No live class scheduled", 11, MUTED, false);
-                status.setPadding(0, dp(5), 0, 0);
-                card.addView(status);
             }
+            if (count == 0) classCard.addView(text("No class scheduled", 11, MUTED, false));
+        }
+        if (!any) {
+            TextView note = text("No online classes have been scheduled yet.", 12, MUTED, false);
+            note.setPadding(0, dp(8), 0, 0);
+            list.addView(note);
         }
     }
 
     private void requestMeetingAdminAccess() {
         EditText password = new EditText(this);
         password.setSingleLine(true);
-        password.setHint("Enter teacher password");
+        password.setHint("Teacher or Admin password");
         password.setInputType(129);
-        new AlertDialog.Builder(this).setTitle("Teacher access")
-            .setMessage("Enter the authorized password to add or update class meeting links.")
+        new AlertDialog.Builder(this).setTitle("Staff access")
+            .setMessage("Teachers and Admins can schedule Google Meet classes.")
             .setView(password)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue", (d, w) -> {
-                if (!"ALOK29".equals(password.getText().toString())) {
-                    toast("Incorrect password");
+                String entered = password.getText().toString();
+                if (!"ALOK29".equals(entered) && !"ADMIN29".equals(entered)) {
+                    toast("Incorrect staff password");
                     return;
                 }
                 hideKeyboard(password);
@@ -910,52 +919,86 @@ private boolean navigatingBack = false;
             android.R.layout.simple_spinner_item, ONLINE_CLASS_NAMES);
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
         cls.setAdapter(adapter);
-        form.addView(text("Select class", 12, MUTED, true));
+        form.addView(text("Class", 12, MUTED, true));
         form.addView(cls, lp(-1, 48));
+
+        EditText subject = new EditText(this);
+        subject.setHint("Subject (e.g. Mathematics)");
+        form.addView(subject, lp(-1, 50));
+
+        EditText date = new EditText(this);
+        date.setHint("Select class date");
+        date.setFocusable(false);
+        date.setClickable(true);
+        date.setOnClickListener(v -> {
+            Calendar now = Calendar.getInstance();
+            new DatePickerDialog(this, (view, year, month, day) ->
+                date.setText(String.format(Locale.getDefault(), "%04d-%02d-%02d", year, month + 1, day)),
+                now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show();
+        });
+        form.addView(date, lp(-1, 50));
+
+        EditText time = new EditText(this);
+        time.setHint("Select class time");
+        time.setFocusable(false);
+        time.setClickable(true);
+        time.setOnClickListener(v -> {
+            Calendar now = Calendar.getInstance();
+            new TimePickerDialog(this, (view, hour, minute) ->
+                time.setText(String.format(Locale.getDefault(), "%02d:%02d", hour, minute)),
+                now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), false).show();
+        });
+        form.addView(time, lp(-1, 50));
+
         EditText link = new EditText(this);
-        link.setHint("Paste Google Meet link (https://meet.google.com/...)");
+        link.setHint("Google Meet link (https://meet.google.com/...)");
         link.setTextSize(14);
         link.setSingleLine(true);
         link.setInputType(URI_INPUT_TYPE);
-        link.setPadding(dp(12), dp(8), dp(12), dp(8));
-        link.setBackground(outline(Color.WHITE, 12, LINE));
-        LinearLayout.LayoutParams linkLp = lp(-1, 54);
-        linkLp.topMargin = dp(10);
-        form.addView(link, linkLp);
-        new AlertDialog.Builder(this).setTitle("Add / Update Meeting Link")
+        form.addView(link, lp(-1, 54));
+
+        new AlertDialog.Builder(this).setTitle("Schedule Online Class")
             .setView(form)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Save Link", (d, w) -> {
+            .setPositiveButton("Save Class", (d, w) -> {
                 String meetingUrl = link.getText().toString().trim();
-                if (!meetingUrl.startsWith("https://meet.google.com/")) {
+                String subjectText = subject.getText().toString().trim();
+                String dateText = date.getText().toString().trim();
+                String timeText = time.getText().toString().trim();
+                if (subjectText.isEmpty() || dateText.isEmpty() || timeText.isEmpty()) {
+                    toast("Enter subject, date and time");
+                    return;
+                }
+                if (!meetingUrl.matches("https://meet\\.google\\.com/.*")) {
                     toast("Please paste a valid Google Meet link");
                     return;
                 }
-                saveOnlineMeeting(cls.getSelectedItem().toString(), meetingUrl);
+                saveOnlineMeeting(cls.getSelectedItem().toString(), subjectText, dateText, timeText, meetingUrl);
             }).show();
     }
 
     private static final int URI_INPUT_TYPE = 17;
 
-    private void saveOnlineMeeting(String className, String meetingUrl) {
+    private void saveOnlineMeeting(String className, String subject, String date, String time, String meetingUrl) {
         new Thread(() -> {
             try {
                 JSONObject data = new JSONObject();
                 data.put("action", "saveMeeting");
                 data.put("key", SHEETS_API_KEY);
-                data.put("adminPassword", "ALOK29");
                 data.put("className", className);
+                data.put("subject", subject);
+                data.put("date", date);
+                data.put("time", time);
                 data.put("meetingUrl", meetingUrl);
                 JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, data.toString()));
                 if (!"success".equals(result.optString("status")))
                     throw new Exception(result.optString("message", "Save failed"));
                 runOnUiThread(() -> {
-                    toast(className + " meeting link saved");
+                    toast("Online class scheduled for " + className);
                     showOnlineClasses();
                 });
             } catch (Exception e) {
-                runOnUiThread(() -> toast("Could not save meeting link: " + e.getMessage() +
-                    ". Apps Script must support saveMeeting and listMeetings."));
+                runOnUiThread(() -> toast("Class could not be saved. The Apps Script backend needs the saveMeeting/listMeetings actions."));
             }
         }).start();
     }
