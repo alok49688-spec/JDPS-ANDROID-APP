@@ -370,21 +370,32 @@ private boolean navigatingBack = false;
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        LinearLayout navWrap = column();
-        navWrap.setPadding(dp(12), dp(8), dp(12), dp(8));
-        navWrap.setBackgroundColor(Color.WHITE);
-        navWrap.setElevation(dp(12));
-        LinearLayout nav = row();
-        nav.setBackground(shape(Color.WHITE, 18));
-        nav.setPadding(dp(4), dp(5), dp(4), dp(5));
-        navItem(nav, "⌂", "Home", "home");
-        navItem(nav, "＋", "Admission", "admission");
-        navItem(nav, "✎", "Notice", "notice");
-        navItem(nav, "★", "Team", "staff");
-        navItem(nav, "⚙", "Admin", "admin");
-        navItemShare(nav);
-        navWrap.addView(nav);
-        root.addView(navWrap);
+        LinearLayout headerActions = row();
+        headerActions.setGravity(Gravity.CENTER_VERTICAL);
+        Button publicHome = button("Public Home");
+        publicHome.setTextSize(11);
+        headerActions.addView(publicHome, lp(112, 38));
+        publicHome.setOnClickListener(v -> {
+            pageHistory.clear();
+            currentPage = "public";
+            showPublicHome();
+        });
+        Button logout = button("Logout");
+        logout.setTextSize(11);
+        LinearLayout.LayoutParams logoutLp = lp(82, 38);
+        logoutLp.leftMargin = dp(8);
+        headerActions.addView(logout, logoutLp);
+        logout.setOnClickListener(v -> {
+            pageHistory.clear();
+            staffPassword = "";
+            currentPage = "public";
+            showPublicHome();
+        });
+        LinearLayout.LayoutParams actionsLp = lp(-1, 46);
+        actionsLp.topMargin = dp(8);
+        actionsLp.leftMargin = dp(16);
+        actionsLp.rightMargin = dp(16);
+        root.addView(headerActions, actionsLp);
         setContentView(root);
 
         switch (page) {
@@ -468,57 +479,56 @@ private boolean navigatingBack = false;
     }
 
     private void homePage() {
-        TextView eyebrow = text("MONDAY – FRIDAY  •  STAFF WORKSPACE", 10, GREEN, true);
-        eyebrow.setPadding(dp(2), 0, 0, dp(8));
+        TextView eyebrow = text("WELCOME TO YOUR SCHOOL DASHBOARD", 10, GREEN, true);
+        eyebrow.setPadding(dp(2), 0, 0, dp(10));
         body.addView(eyebrow);
 
         LinearLayout hero = column();
-        hero.setPadding(dp(22), dp(24), dp(22), dp(24));
+        hero.setPadding(dp(20), dp(22), dp(20), dp(22));
         hero.setBackground(shape(GREEN, 24));
-        TextView tag = text("JDPS  /  STAFF PORTAL", 10, Color.WHITE, true);
-        hero.addView(tag);
-        TextView welcome = text("Welcome back.\nLet's get things done.", 27, Color.WHITE, true);
-        welcome.setPadding(0, dp(12), 0, dp(8));
+        hero.addView(text("Hello, " + ("admin".equals(staffRole) ? "Admin" : "Teacher") + " 👋", 24, Color.WHITE, true));
+        TextView welcome = text("Everything you need to manage JDPS, in one place.", 13, Color.WHITE, false);
+        welcome.setPadding(0, dp(8), 0, 0);
         hero.addView(welcome);
-        hero.addView(text("Your everyday school tools, all in one place.", 12, Color.rgb(235, 235, 255), false));
-        TextView established = text("CBSE  •  ENGLISH MEDIUM  •  EST. 2024", 9, Color.WHITE, true);
-        established.setPadding(0, dp(18), 0, 0);
-        hero.addView(established);
         body.addView(hero);
 
-        SharedPreferences pref = getSharedPreferences(PREF, 0);
-        int admissions = 0, parents = 0;
-        try { admissions = new JSONArray(pref.getString("registrations", "[]")).length(); } catch (Exception ignored) {}
-        try { parents = new JSONArray(pref.getString("parent_numbers", "[]")).length(); } catch (Exception ignored) {}
-
-        sectionTitle("At a glance", "Your saved records on this device");
-        LinearLayout stats = row();
-        statCard(stats, "ADMISSIONS", String.valueOf(admissions));
-        statCard(stats, "PARENT CONTACTS", String.valueOf(parents));
-        body.addView(stats);
-
-        sectionTitle("Homework review", "View student-submitted notebook photos");
-        Button reviewHomework = button("Review Submitted Homework");
-        body.addView(reviewHomework, lp(-1, 48));
-        reviewHomework.setOnClickListener(v -> loadHomeworkSubmissions());
-
-        sectionTitle("Online learning", "Class-wise live Google Meet sessions");
-        Button online = button("Open Online Classes");
-        body.addView(online, lp(-1, 50));
-        online.setOnClickListener(v -> showOnlineClasses());
-
-        sectionTitle("Quick actions", "The tools you use most");
+        sectionTitle("School workspace", "Choose an option to continue");
         LinearLayout r1 = row();
-        tile(r1, "Admission", "Register a student", "＋", () -> showShell("admission"));
-        tile(r1, "Create Notice", "Hindi / English", "✎", () -> showShell("notice"));
+        dashboardTile(r1, "🎓", "Admission", "Student registration", () -> showShell("admission"));
+        dashboardTile(r1, "🎥", "Online Classes", "Google Meet schedule", () -> showOnlineClasses());
         body.addView(r1);
         LinearLayout r2 = row();
-        tile(r2, "Parent Contacts", "Import & share", "☎", () -> showShell("parents"));
-        tile(r2, "Our Team", "Meet our staff", "★", () -> showShell("staff"));
+        dashboardTile(r2, "📚", "Homework", "Review student uploads", () -> loadHomeworkSubmissions());
+        dashboardTile(r2, "📢", "Create Notice", "Hindi / English notices", () -> showShell("notice"));
         body.addView(r2);
+        LinearLayout r3 = row();
+        dashboardTile(r3, "👨‍👩‍👧", "Parent Contacts", "Import and share", () -> showShell("parents"));
+        dashboardTile(r3, "👩‍🏫", "Our Team", "School staff information", () -> showShell("staff"));
+        body.addView(r3);
+        LinearLayout r4 = row();
+        dashboardTile(r4, "🗂️", "Student Records", "View registrations", () -> showRecords());
+        dashboardTile(r4, "📲", "Share App", "Share JDPS app", () -> shareInstalledApk());
+        body.addView(r4);
 
         sectionTitle("School profile", "Junior Delhi Public School • Lalganj");
-        cardText("Established: 2024\nBoard: CBSE  •  Medium: English\nClasses: Play Group to Class 8\nAddress: Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar\nContact: 7033703370");
+        cardText("CBSE • English Medium\nClasses: Play Group to Class 8\nAddress: Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nContact: 7033703370");
+    }
+
+    private void dashboardTile(LinearLayout parent, String glyph, String heading, String sub, Runnable action) {
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(14), dp(12), dp(14));
+        card.setBackground(outline(Color.WHITE, 20, Color.rgb(222, 234, 247)));
+        TextView icon = text(glyph, 29, DARK, true);
+        card.addView(icon);
+        TextView title = text(heading, 14, DARK, true);
+        title.setPadding(0, dp(8), 0, dp(3));
+        card.addView(title);
+        card.addView(text(sub, 10, MUTED, false));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(126), 1);
+        p.setMargins(dp(4), dp(5), dp(4), dp(5));
+        parent.addView(card, p);
+        card.setOnClickListener(v -> action.run());
     }
 
     private void tile(LinearLayout parent, String heading, String sub, String glyph, Runnable action) {
@@ -835,40 +845,93 @@ private boolean navigatingBack = false;
 
     private void renderOnlineClassLinks(LinearLayout list, JSONArray meetings) {
         list.removeAllViews();
-        boolean any = false;
-        for (String className : ONLINE_CLASS_NAMES) {
-            LinearLayout classCard = column();
-            classCard.setPadding(dp(14), dp(12), dp(14), dp(12));
-            classCard.setBackground(outline(Color.WHITE, 16, LINE));
+        TextView choose = text("Choose your class", 17, DARK, true);
+        choose.setPadding(0, dp(4), 0, dp(10));
+        list.addView(choose);
+        for (int i = 0; i < ONLINE_CLASS_NAMES.length; i += 2) {
+            LinearLayout row = row();
+            addClassIconTile(row, ONLINE_CLASS_NAMES[i], meetings);
+            if (i + 1 < ONLINE_CLASS_NAMES.length) addClassIconTile(row, ONLINE_CLASS_NAMES[i + 1], meetings);
+            list.addView(row);
+        }
+    }
+
+    private void addClassIconTile(LinearLayout parent, String className, JSONArray meetings) {
+        String glyph = className.equals("LKG") ? "🧸" :
+            className.equals("UKG") ? "🎨" :
+            className.equals("Class 1") ? "📘" :
+            className.equals("Class 2") ? "📗" :
+            className.equals("Class 3") ? "📙" :
+            className.equals("Class 4") ? "🧮" :
+            className.equals("Class 5") ? "🔬" :
+            className.equals("Class 6") ? "🌍" :
+            className.equals("Class 7") ? "📚" : "🎓";
+        int count = 0;
+        for (int i = 0; i < meetings.length(); i++) {
+            JSONObject m = meetings.optJSONObject(i);
+            if (m != null && className.equalsIgnoreCase(m.optString("className")) &&
+                m.optString("meetingUrl").startsWith("https://meet.google.com/")) count++;
+        }
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(8), dp(13), dp(8), dp(12));
+        tile.setBackground(outline(Color.WHITE, 20, Color.rgb(222, 234, 247)));
+        TextView icon = text(glyph, 34, DARK, true);
+        icon.setGravity(Gravity.CENTER);
+        tile.addView(icon);
+        TextView title = text(className, 14, DARK, true);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(7), 0, dp(3));
+        tile.addView(title);
+        TextView badge = text(count == 0 ? "No class yet" : count + " class(es)", 10, MUTED, false);
+        badge.setGravity(Gravity.CENTER);
+        tile.addView(badge);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(116), 1);
+        p.setMargins(dp(4), dp(4), dp(4), dp(4));
+        parent.addView(tile, p);
+        tile.setOnClickListener(v -> showClassMeetings(className, meetings));
+    }
+
+    private void showClassMeetings(String className, JSONArray meetings) {
+        LinearLayout page = column();
+        page.setBackgroundColor(BG);
+        page.setPadding(dp(18), dp(22), dp(18), dp(24));
+        TextView heading = text(className + " Online Classes", 22, DARK, true);
+        page.addView(heading);
+        TextView sub = text("Scheduled subjects and Google Meet links", 12, MUTED, false);
+        sub.setPadding(0, dp(5), 0, dp(14));
+        page.addView(sub);
+        int count = 0;
+        for (int i = 0; i < meetings.length(); i++) {
+            JSONObject m = meetings.optJSONObject(i);
+            if (m == null || !className.equalsIgnoreCase(m.optString("className"))) continue;
+            String meetUrl = m.optString("meetingUrl");
+            if (!meetUrl.startsWith("https://meet.google.com/")) continue;
+            count++;
+            LinearLayout card = column();
+            card.setPadding(dp(14), dp(13), dp(14), dp(13));
+            card.setBackground(outline(Color.WHITE, 16, LINE));
             LinearLayout.LayoutParams cp = lp(-1, -2);
-            cp.bottomMargin = dp(10);
-            list.addView(classCard, cp);
-            classCard.addView(text(className, 16, DARK, true));
-            int count = 0;
-            for (int i = 0; i < meetings.length(); i++) {
-                JSONObject m = meetings.optJSONObject(i);
-                if (m == null || !className.equalsIgnoreCase(m.optString("className"))) continue;
-                String meetUrl = m.optString("meetingUrl");
-                if (!meetUrl.startsWith("https://meet.google.com/")) continue;
-                any = true; count++;
-                TextView details = text(m.optString("subject", "Online Class") + " • " +
-                    m.optString("date", "") + " • " + m.optString("time", ""), 12, MUTED, false);
-                details.setPadding(0, dp(7), 0, dp(7));
-                classCard.addView(details);
-                Button join = button("Join Google Meet");
-                classCard.addView(join, lp(-1, 42));
-                join.setOnClickListener(v -> {
-                    try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(meetUrl))); }
-                    catch (Exception e) { toast("Could not open Google Meet"); }
-                });
-            }
-            if (count == 0) classCard.addView(text("No class scheduled", 11, MUTED, false));
+            cp.bottomMargin = dp(9);
+            page.addView(card, cp);
+            card.addView(text(m.optString("subject", "Online Class"), 16, DARK, true));
+            card.addView(text(m.optString("date", "") + " • " + m.optString("time", ""), 12, MUTED, false));
+            Button join = button("Join Google Meet");
+            LinearLayout.LayoutParams jp = lp(-1, 42);
+            jp.topMargin = dp(9);
+            card.addView(join, jp);
+            join.setOnClickListener(v -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(meetUrl))); }
+                catch (Exception e) { toast("Could not open Google Meet"); }
+            });
         }
-        if (!any) {
-            TextView note = text("No online classes have been scheduled yet.", 12, MUTED, false);
-            note.setPadding(0, dp(8), 0, 0);
-            list.addView(note);
-        }
+        if (count == 0) page.addView(text("Abhi is class ke liye koi online class schedule nahi hai.", 13, MUTED, false));
+        Button back = button("Back to Classes");
+        LinearLayout.LayoutParams bp = lp(-1, 46);
+        bp.topMargin = dp(12);
+        page.addView(back, bp);
+        back.setOnClickListener(v -> showOnlineClasses());
+        setContentView(page);
     }
 
     private void requestMeetingAdminAccess() {
