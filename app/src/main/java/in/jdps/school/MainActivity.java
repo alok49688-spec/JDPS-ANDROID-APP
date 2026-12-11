@@ -797,6 +797,7 @@ private boolean navigatingBack = false;
     }
 
     private void showPaymentMethods(String studentName, String parentMobile) {
+        pageHistory.push("registrationPayment");
         currentPage = "paymentMethods";
         String upiId = "7079091036@ybl";
         String payee = "VIPUL KUMAR";
@@ -995,10 +996,11 @@ private boolean navigatingBack = false;
         LinearLayout page = column();
         page.setBackgroundColor(BG);
         page.setPadding(dp(18), dp(22), dp(18), dp(24));
+        if (!"online".equals(currentPage)) pageHistory.push(currentPage);
         currentPage = "online";
         Button backTop = button("← Back");
         page.addView(backTop, lp(110, 42));
-        backTop.setOnClickListener(v -> showPublicHome());
+        backTop.setOnClickListener(v -> onBackPressed());
         TextView heading = text("JDPS Online Classes", 23, DARK, true);
         page.addView(heading);
         TextView sub = text("Select your class to join its live lesson.", 13, MUTED, false);
@@ -1457,7 +1459,7 @@ private boolean navigatingBack = false;
 
 @Override
 public void onBackPressed() {
-    if ("studentHomework".equals(currentPage) || "online".equals(currentPage)) {
+    if ("studentHomework".equals(currentPage)) {
         showPublicHome();
     } else if (!pageHistory.isEmpty()) {
         String previousPage = pageHistory.pop();
