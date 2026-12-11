@@ -965,6 +965,8 @@ private boolean navigatingBack = false;
                 JSONObject data = new JSONObject();
                 data.put("action", "saveMeeting");
                 data.put("key", SHEETS_API_KEY);
+                data.put("role", getSharedPreferences(PREF, 0).getString("staff_role", "teacher"));
+                data.put("staffPassword", getSharedPreferences(PREF, 0).getString("staff_password", ""));
                 data.put("className", className);
                 data.put("subject", subject);
                 data.put("date", date);
@@ -1028,7 +1030,8 @@ private boolean navigatingBack = false;
                 if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
                 JSONArray rows = result.optJSONArray("submissions");
                 if (rows == null) rows = new JSONArray();
-                runOnUiThread(() -> displayHomeworkSubmissions(rows));
+                final JSONArray finalRows = rows;
+                runOnUiThread(() -> displayHomeworkSubmissions(finalRows));
             } catch (Exception e) { runOnUiThread(() -> toast("Homework error: " + e.getMessage())); }
         }).start();
     }
