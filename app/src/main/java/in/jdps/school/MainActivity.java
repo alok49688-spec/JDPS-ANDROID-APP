@@ -806,7 +806,8 @@ private boolean navigatingBack = false;
         Button topBack = button("← Back"); panel.addView(topBack, lp(110, 42));
         topBack.setOnClickListener(v -> showRegistrationPayment(studentName, parentMobile));
         panel.addView(text("Choose Payment Method", 22, DARK, true));
-        panel.addView(text("Payee: " + payee + "\\nUPI ID: " + upiId + "\\nPayment number: 7079091036", 13, MUTED, false));
+        panel.addView(text("Registration Fee: ₹500\\nPayee: " + payee + "\\nUPI ID: " + upiId + "\\nPayment number: 7079091036", 14, DARK, true));
+        panel.addView(text("Choose your preferred UPI app. The amount will be prefilled.", 12, MUTED, false));
         String[] labels = {"🟢  Google Pay", "🔵  PhonePe", "🔷  Paytm"};
         for (String label : labels) {
             Button method = button(label);
@@ -816,6 +817,7 @@ private boolean navigatingBack = false;
                     .appendQueryParameter("pa", upiId)
                     .appendQueryParameter("pn", payee)
                     .appendQueryParameter("tn", "JDPS registration - " + studentName + " - " + parentMobile)
+                    .appendQueryParameter("am", "500.00")
                     .appendQueryParameter("cu", "INR").build();
                 Intent intent = new Intent(Intent.ACTION_VIEW, uri);
                 try { startActivity(Intent.createChooser(intent, "Pay registration fee with")); }
@@ -993,6 +995,10 @@ private boolean navigatingBack = false;
         LinearLayout page = column();
         page.setBackgroundColor(BG);
         page.setPadding(dp(18), dp(22), dp(18), dp(24));
+        currentPage = "online";
+        Button backTop = button("← Back");
+        page.addView(backTop, lp(110, 42));
+        backTop.setOnClickListener(v -> showPublicHome());
         TextView heading = text("JDPS Online Classes", 23, DARK, true);
         page.addView(heading);
         TextView sub = text("Select your class to join its live lesson.", 13, MUTED, false);
@@ -1451,19 +1457,24 @@ private boolean navigatingBack = false;
 
 @Override
 public void onBackPressed() {
-    if ("studentHomework".equals(currentPage) || "registrationPayment".equals(currentPage)) {
-        showPublicHome();
-    } else if ("paymentMethods".equals(currentPage)) {
+    if ("studentHomework".equals(currentPage) || "online".equals(currentPage)) {
         showPublicHome();
     } else if (!pageHistory.isEmpty()) {
         String previousPage = pageHistory.pop();
         navigatingBack = true;
         showShell(previousPage);
         navigatingBack = false;
-    } else if (!"home".equals(currentPage)) {
+    } else if ("registrationPayment".equals(currentPage) || "paymentMethods".equals(currentPage)) {
+        showPublicHome();
+    } else if (!"home".equals(currentPage) && !"public".equals(currentPage)) {
         navigatingBack = true;
         showShell("home");
         navigatingBack = false;
+    } else if ("public".equals(currentPage)) {
+        new AlertDialog.Builder(this).setTitle("Exit JDPS?")
+            .setMessage("Do you want to close the app?")
+            .setNegativeButton("Stay", null)
+            .setPositiveButton("Exit", (dialog, which) -> finish()).show();
     } else {
         new AlertDialog.Builder(this)
             .setTitle("Exit JDPS Staff App?")
