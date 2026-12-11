@@ -495,10 +495,10 @@ private boolean navigatingBack = false;
         LinearLayout header = row();
         header.setPadding(dp(18), dp(12), dp(18), dp(12));
         header.setBackgroundColor(Color.WHITE);
-        TextView monogram = text("JD", 17, Color.WHITE, true);
-        monogram.setGravity(Gravity.CENTER);
-        monogram.setBackground(shape(GREEN, 13));
-        header.addView(monogram, lp(44, 44));
+        Button backTop = button("←");
+        backTop.setTextSize(22);
+        header.addView(backTop, lp(46, 42));
+        backTop.setOnClickListener(v -> onBackPressed());
         LinearLayout titles = column();
         titles.setPadding(dp(12), 0, 0, 0);
         titles.addView(text("Junior Delhi Public School", 15, DARK, true));
@@ -755,7 +755,7 @@ private boolean navigatingBack = false;
                     runOnUiThread(() -> {
                         submit.setEnabled(true);
                         toast("Student registration submitted successfully.");
-                        showShell("admission");
+                        showRegistrationPayment(val(name), val(mobile));
                     });
                 } catch (Exception ex) {
                     runOnUiThread(() -> {
@@ -765,6 +765,62 @@ private boolean navigatingBack = false;
                 }
             }).start();
         });
+    }
+
+    private void showRegistrationPayment(String studentName, String parentMobile) {
+        LinearLayout panel = column();
+        panel.setPadding(dp(20), dp(18), dp(20), dp(18));
+        panel.setBackgroundColor(BG);
+        TextView title = text("Registration submitted!", 22, DARK, true);
+        panel.addView(title);
+        TextView sub = text("Proceed with the registration payment for " + studentName + ".", 14, MUTED, false);
+        sub.setPadding(0, dp(8), 0, dp(18)); panel.addView(sub);
+        Button proceed = button("Proceed with Payment");
+        panel.addView(proceed, lp(-1, 54));
+        Button later = button("Pay at School Office (Cash)");
+        LinearLayout.LayoutParams laterLp = lp(-1, 50); laterLp.topMargin = dp(10);
+        panel.addView(later, laterLp);
+        proceed.setOnClickListener(v -> showPaymentMethods(studentName, parentMobile));
+        later.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle("Cash payment")
+            .setMessage("Please pay at the school office. The payment slip will be issued only after the office verifies the cash payment and marks it as paid.")
+            .setPositiveButton("OK", (d,w) -> showPublicHome()).show());
+        setContentView(panel);
+    }
+
+    private void showPaymentMethods(String studentName, String parentMobile) {
+        String upiId = "7079091036@ybl";
+        String payee = "VIPUL KUMAR";
+        LinearLayout panel = column();
+        panel.setPadding(dp(20), dp(18), dp(20), dp(20));
+        panel.setBackgroundColor(BG);
+        panel.addView(text("Choose Payment Method", 22, DARK, true));
+        panel.addView(text("Payee: " + payee + "\\nUPI ID: " + upiId + "\\nPayment number: 7079091036", 13, MUTED, false));
+        String[] labels = {"🟢  Google Pay", "🔵  PhonePe", "🔷  Paytm"};
+        for (String label : labels) {
+            Button method = button(label);
+            LinearLayout.LayoutParams p = lp(-1, 54); p.topMargin = dp(12); panel.addView(method, p);
+            method.setOnClickListener(v -> {
+                Uri uri = Uri.parse("upi://pay").buildUpon()
+                    .appendQueryParameter("pa", upiId)
+                    .appendQueryParameter("pn", payee)
+                    .appendQueryParameter("tn", "JDPS registration - " + studentName + " - " + parentMobile)
+                    .appendQueryParameter("cu", "INR").build();
+                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                try { startActivity(Intent.createChooser(intent, "Pay registration fee with")); }
+                catch (Exception ex) { toast("No UPI payment app found on this phone."); }
+            });
+        }
+        Button cash = button("💵  Cash at School Office");
+        LinearLayout.LayoutParams cp = lp(-1, 52); cp.topMargin = dp(12); panel.addView(cash, cp);
+        cash.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle("Cash payment")
+            .setMessage("Cash payment will be recorded only after school office verification. A payment slip is not generated until the admin marks it as paid.")
+            .setPositiveButton("OK", (d,w) -> showPublicHome()).show());
+        Button done = button("Back to Home");
+        LinearLayout.LayoutParams dp = lp(-1, 48); dp.topMargin = dp(14); panel.addView(done, dp);
+        done.setOnClickListener(v -> showPublicHome());
+        setContentView(panel);
     }
 
     private void noticePage() {
