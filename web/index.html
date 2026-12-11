@@ -1,7 +1,25 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b4b2c"><title>JDPS Staff Portal</title><link rel="stylesheet" href="./styles.css"></head>
-<body><div class="app-shell">
-<aside class="sidebar"><div class="brand"><div class="crest">JD</div><div><b>JDPS</b><small>STAFF PORTAL</small></div></div><div class="school-label">JUNIOR DELHI PUBLIC SCHOOL<br><span>Lalganj • Vaishali, Bihar</span></div><nav id="nav" hidden><button data-page="dashboard" class="active">⌂ <span>Dashboard</span></button><button data-page="homework">▤ <span>Homework Review</span></button><button data-page="meetings">▣ <span>Online Classes</span></button><button data-page="students" class="admin-only">♙ <span>Student Records</span></button></nav><div class="side-foot">Learn • Play • Grow • Shine</div></aside>
-<main class="main"><header class="topbar"><div><div class="eyebrow">SCHOOL MANAGEMENT</div><h1 id="page-title">Welcome to JDPS</h1></div><div id="user-area" hidden><span id="role-chip" class="role-chip"></span><button id="logout" class="btn btn-light">Logout</button></div></header>
-<section id="login-view" class="login-layout"><div class="welcome-card"><div class="welcome-kicker">WELCOME TO</div><h2>Junior Delhi<br>Public School</h2><p>A simple workspace for teachers and school administrators.</p><div class="welcome-art"><span>JDPS</span><i>✦</i></div><small>LALGANJ • VAISHALI • BIHAR</small></div><form id="login-form" class="panel login-panel"><div class="panel-icon">⌑</div><h2>Staff Login</h2><p class="muted">Sign in to continue to the school portal.</p><label>Login as</label><select id="login-role"><option value="teacher">Teacher</option><option value="admin">Admin</option></select><label>Password</label><input id="login-password" type="password" autocomplete="current-password" placeholder="Enter staff password" required><button class="btn btn-primary full" type="submit">Sign in <span>→</span></button><p id="login-error" class="error"></p><small class="muted">Access is restricted to authorized school staff.</small></form></section>
-<section id="portal" hidden><div id="content"></div></section><footer>© Junior Delhi Public School <span>JDPS Staff Portal</span></footer></main></div><script src="./app.js"></script></body></html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b4b2c"><title>JDPS | Staff Workspace</title><link rel="stylesheet" href="./styles.css"></head>
+<body>
+<div class="app-shell">
+<aside class="sidebar">
+ <a class="brand" href="#" aria-label="JDPS home"><div class="crest">JD</div><div><b>JDPS</b><small>STAFF WORKSPACE</small></div></a>
+ <div class="school-label">JUNIOR DELHI PUBLIC SCHOOL <span>Lalganj · Vaishali, Bihar</span></div>
+ <div class="nav-caption">WORKSPACE</div>
+ <nav id="nav" hidden>
+  <button data-page="dashboard" class="active"><i>⌂</i><span>Overview</span><em>›</em></button>
+  <button data-page="homework"><i>▤</i><span>Homework Review</span><em>›</em></button>
+  <button data-page="meetings"><i>▣</i><span>Online Classes</span><em>›</em></button>
+  <button data-page="students" class="admin-only"><i>♙</i><span>Student Records</span><em>›</em></button>
+ </nav>
+ <div class="sidebar-bottom"><div class="side-seal">✦</div><b>Learn · Play · Grow</b><small>Every day, a new beginning.</small></div>
+</aside>
+<main class="main">
+ <header class="topbar"><div class="crumb"><span>JDPS</span><b>/</b><strong id="page-title">Staff Workspace</strong></div><div id="user-area" hidden><span class="status-dot"></span><span id="role-chip" class="role-chip"></span><button id="logout" class="logout">Sign out ↗</button></div><div id="guest-label" class="guest-label">STAFF PORTAL <span>● SECURE ACCESS</span></div></header>
+ <section id="login-view" class="login-layout">
+  <div class="welcome-card"><div class="welcome-kicker"><span></span> WELCOME TO YOUR SCHOOL WORKSPACE</div><h1>One school.<br><i>One connected</i><br>workspace.</h1><p>Everything your school team needs, thoughtfully organized in one place.</p><div class="welcome-stamp"><b>JDPS</b><small>EST. WITH PURPOSE</small></div><div class="welcome-foot">JUNIOR DELHI PUBLIC SCHOOL <span>LALGANJ · BIHAR</span></div></div>
+  <form id="login-form" class="login-panel"><div class="login-symbol">✦</div><div class="eyebrow">AUTHORIZED STAFF ONLY</div><h2>Welcome back</h2><p class="muted">Sign in to open your workspace.</p><label for="login-role">Your access</label><select id="login-role"><option value="teacher">Teacher</option><option value="admin">Administrator</option></select><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your staff password" required><button class="btn btn-primary full" type="submit">Enter workspace <span>→</span></button><p id="login-error" class="error"></p><div class="login-note">🔒 &nbsp;Your school workspace is for authorized staff.</div></form>
+ </section>
+ <section id="portal" hidden><div class="page-intro" id="page-intro"></div><div id="content"></div></section>
+ <footer><span>© Junior Delhi Public School</span><span>STAFF WORKSPACE <b>·</b> LALGANJ</span></footer>
+</main></div><script src="./app.js"></script></body></html>
