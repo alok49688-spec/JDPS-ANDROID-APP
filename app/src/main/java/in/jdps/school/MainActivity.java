@@ -21,14 +21,14 @@ public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
     private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbx43R-m6BVaD3-w3ay9s9Ur5yAV577tP3Ak4BT9-2WNf2j_Xti2uGTFx2n9Ztdj_Xt5/exec";
     private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
-    private static final int GREEN = Color.rgb(79, 70, 229);
-    private static final int DARK = Color.rgb(17, 24, 39);
-    private static final int DEEP = Color.rgb(24, 31, 54);
-    private static final int YELLOW = Color.rgb(199, 210, 254);
-    private static final int BG = Color.rgb(246, 247, 251);
+    private static final int GREEN = Color.rgb(13, 76, 45);
+    private static final int DARK = Color.rgb(25, 45, 34);
+    private static final int DEEP = Color.rgb(8, 55, 32);
+    private static final int YELLOW = Color.rgb(212, 170, 65);
+    private static final int BG = Color.rgb(250, 248, 239);
     private static final int MUTED = Color.rgb(107, 114, 128);
-    private static final int LINE = Color.rgb(229, 231, 239);
-    private static final int SOFT_GREEN = Color.rgb(238, 242, 255);
+    private static final int LINE = Color.rgb(226, 216, 190);
+    private static final int SOFT_GREEN = Color.rgb(235, 242, 233);
     private LinearLayout root, body;
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
@@ -41,8 +41,8 @@ private boolean navigatingBack = false;
     private boolean staffSession = false;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(24, 31, 54));
-        getWindow().setNavigationBarColor(Color.WHITE);
+        getWindow().setStatusBarColor(Color.rgb(8, 55, 32));
+        getWindow().setNavigationBarColor(Color.rgb(250, 248, 239));
         if (Build.VERSION.SDK_INT >= 21) {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
@@ -50,10 +50,11 @@ private boolean navigatingBack = false;
     }
 
     private void showSplashScreen() {
+        currentPage = "splash";
         LinearLayout splash = column();
         splash.setGravity(Gravity.CENTER);
-        splash.setPadding(dp(22), dp(24), dp(22), dp(24));
-        splash.setBackgroundColor(Color.rgb(18, 52, 91));
+        splash.setPadding(dp(18), dp(20), dp(18), dp(22));
+        splash.setBackgroundColor(Color.rgb(8, 55, 32));
         ImageView campus = new ImageView(this);
         try (InputStream in = getAssets().open("jdps_campus.jpg")) {
             Bitmap bitmap = BitmapFactory.decodeStream(in);
@@ -65,11 +66,11 @@ private boolean navigatingBack = false;
         splash.addView(campus, lp(-1, 0));
         LinearLayout.LayoutParams campusLp = (LinearLayout.LayoutParams) campus.getLayoutParams();
         campusLp.height = 0; campusLp.weight = 1; campus.setLayoutParams(campusLp);
-        TextView title = text("WELCOME TO JDPS", 27, Color.WHITE, true);
+        TextView title = text("जूनियर दिल्ली पब्लिक स्कूल", 23, Color.WHITE, true);
         title.setGravity(Gravity.CENTER);
         title.setPadding(0, dp(22), 0, dp(8));
         splash.addView(title);
-        TextView school = text("Junior Delhi Public School • Lalganj", 13, Color.rgb(225,238,255), true);
+        TextView school = text("में आपका स्वागत है", 18, Color.rgb(244, 214, 139), true);
         school.setGravity(Gravity.CENTER);
         splash.addView(school);
         setContentView(splash);
@@ -82,22 +83,27 @@ private boolean navigatingBack = false;
         try {
             ttsHolder = new android.speech.tts.TextToSpeech(this, status -> {
                 if (status == android.speech.tts.TextToSpeech.SUCCESS && ttsHolder != null) {
-                    ttsHolder.setLanguage(Locale.US);
-                    ttsHolder.setSpeechRate(0.92f);
-                    ttsHolder.speak("Welcome to Junior Delhi Public School!", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "JDPS_WELCOME");
+                    int languageResult = ttsHolder.setLanguage(new Locale("hi", "IN"));
+                    ttsHolder.setSpeechRate(0.88f);
+                    ttsHolder.speak("जूनियर दिल्ली पब्लिक स्कूल में आपका स्वागत है।", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "JDPS_WELCOME");
                 }
             });
         } catch (Exception ignored) {}
-        new Handler().postDelayed(() -> showPublicHome(), 2100);
+        new Handler().postDelayed(() -> showPublicHome(), 4800);
     }
     private android.speech.tts.TextToSpeech ttsHolder;
+
+    @Override protected void onDestroy() {
+        if (ttsHolder != null) { ttsHolder.stop(); ttsHolder.shutdown(); ttsHolder = null; }
+        super.onDestroy();
+    }
 
     private void showPublicHome() {
         currentPage = "public";
         pageHistory.clear();
         LinearLayout page = column();
-        page.setPadding(dp(18), dp(18), dp(18), dp(12));
-        page.setBackgroundColor(Color.rgb(239, 247, 255));
+        page.setPadding(dp(18), dp(18), dp(18), dp(10));
+        page.setBackgroundColor(Color.rgb(250, 248, 239));
 
         LinearLayout top = row();
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -131,7 +137,7 @@ private boolean navigatingBack = false;
         campus.setBackground(shape(Color.rgb(230,239,250), 18));
         campus.setClipToOutline(true);
         hero.addView(campus, lp(-1, 174));
-        TextView welcome = text("Welcome to JDPS!", 23, Color.rgb(35, 75, 125), true);
+        TextView welcome = text("Welcome to JDPS!", 23, Color.rgb(8, 75, 42), true);
         welcome.setPadding(0, dp(12), 0, dp(2));
         hero.addView(welcome);
         hero.addView(text("Learn • Play • Grow • Shine", 12, MUTED, true));
@@ -159,17 +165,15 @@ private boolean navigatingBack = false;
         page.addView(footer);
 
         LinearLayout developer = row();
-        developer.setGravity(Gravity.CENTER);
-        TextView developerLabel = text("Developer", 9, MUTED, false);
-        TextView developerName = text("A.K. SHUKLA", 10, Color.rgb(28,65,112), true);
-        TextView akBadge = text("AK", 12, Color.WHITE, true);
-        akBadge.setGravity(Gravity.CENTER);
-        akBadge.setBackground(shape(Color.rgb(28,65,112), 30));
-        LinearLayout.LayoutParams akp = lp(34,34); akp.rightMargin = dp(7);
-        developer.addView(developerLabel);
-        developer.addView(text("  •  ", 9, MUTED, false));
-        developer.addView(akBadge, akp);
-        developer.addView(developerName);
+        developer.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        ImageView akLogo = new ImageView(this);
+        try (InputStream in = getAssets().open("ak_shukla_logo.png")) {
+            akLogo.setImageBitmap(BitmapFactory.decodeStream(in));
+        } catch (Exception ignored) {}
+        akLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        LinearLayout.LayoutParams logoLp = lp(42, 42);
+        logoLp.rightMargin = dp(2);
+        developer.addView(akLogo, logoLp);
         LinearLayout.LayoutParams developerLp = lp(-1, -2);
         developerLp.topMargin = dp(2);
         page.addView(developer, developerLp);
@@ -217,10 +221,11 @@ private boolean navigatingBack = false;
     }
 
     private void studentHomeworkPage() {
+        if (!"studentHomework".equals(currentPage)) pageHistory.push(currentPage);
         currentPage = "studentHomework";
         LinearLayout page = column(); page.setPadding(dp(20), dp(22), dp(20), dp(24)); page.setBackgroundColor(BG);
         Button topBack = button("← Back"); page.addView(topBack, lp(110, 42));
-        topBack.setOnClickListener(v -> showPublicHome());
+        topBack.setOnClickListener(v -> onBackPressed());
         page.addView(text("Submit Homework", 23, DARK, true));
         page.addView(text("Select your class and roll number. Your name will appear automatically.", 13, MUTED, false));
         Spinner cls = new Spinner(this);
@@ -297,8 +302,7 @@ private boolean navigatingBack = false;
         });
         Button upload = button("Submit Homework"); LinearLayout.LayoutParams up = lp(-1, 50); up.topMargin = dp(10); page.addView(upload, up);
         upload.setOnClickListener(v -> uploadSelectedHomework());
-        Button back = button("Back to Home"); LinearLayout.LayoutParams bp = lp(-1, 48); bp.topMargin = dp(12);
-        page.addView(back, bp); back.setOnClickListener(v -> showPublicHome()); setContentView(page);
+        setContentView(page);
     }
 
     private HashMap<String, String> loadStudentRoster() {
@@ -773,6 +777,7 @@ private boolean navigatingBack = false;
     }
 
     private void showRegistrationPayment(String studentName, String parentMobile) {
+        if (!"registrationPayment".equals(currentPage)) pageHistory.push(currentPage);
         currentPage = "registrationPayment";
         LinearLayout panel = column();
         panel.setPadding(dp(20), dp(18), dp(20), dp(18));
@@ -1011,13 +1016,6 @@ private boolean navigatingBack = false;
         LinearLayout.LayoutParams listLp = lp(-1, -2);
         listLp.topMargin = dp(16);
         page.addView(list, listLp);
-        Button back = button("← Back");
-        LinearLayout.LayoutParams backLp = lp(110, 42);
-        page.addView(back, backLp);
-        back.setOnClickListener(v -> {
-            if (staffSession) showShell("home");
-            else showPublicHome();
-        });
         setContentView(page);
         loadOnlineClassLinks(list);
     }
@@ -1095,9 +1093,14 @@ private boolean navigatingBack = false;
     }
 
     private void showClassMeetings(String className, JSONArray meetings) {
+        pageHistory.push("online");
+        currentPage = "classMeetings";
         LinearLayout page = column();
         page.setBackgroundColor(BG);
         page.setPadding(dp(18), dp(22), dp(18), dp(24));
+        Button backTop = button("← Back");
+        page.addView(backTop, lp(110, 42));
+        backTop.setOnClickListener(v -> onBackPressed());
         TextView heading = text(className + " Online Classes", 22, DARK, true);
         page.addView(heading);
         TextView sub = text("Scheduled subjects and Google Meet links", 12, MUTED, false);
@@ -1128,11 +1131,6 @@ private boolean navigatingBack = false;
             });
         }
         if (count == 0) page.addView(text("Abhi is class ke liye koi online class schedule nahi hai.", 13, MUTED, false));
-        Button back = button("Back to Classes");
-        LinearLayout.LayoutParams bp = lp(-1, 46);
-        bp.topMargin = dp(12);
-        page.addView(back, bp);
-        back.setOnClickListener(v -> showOnlineClasses());
         setContentView(page);
     }
 
@@ -1464,14 +1462,21 @@ public void onBackPressed() {
     } else if (!pageHistory.isEmpty()) {
         String previousPage = pageHistory.pop();
         navigatingBack = true;
-        showShell(previousPage);
+        if ("public".equals(previousPage)) showPublicHome();
+        else if ("online".equals(previousPage)) showOnlineClasses();
+        else if ("studentHomework".equals(previousPage)) studentHomeworkPage();
+        else showShell(previousPage);
         navigatingBack = false;
     } else if ("registrationPayment".equals(currentPage) || "paymentMethods".equals(currentPage)) {
         showPublicHome();
     } else if (!"home".equals(currentPage) && !"public".equals(currentPage)) {
         navigatingBack = true;
-        showShell("home");
+        if (staffSession) showShell("home"); else showPublicHome();
         navigatingBack = false;
+    } else if ("home".equals(currentPage) && staffSession) {
+        staffSession = false;
+        staffPassword = "";
+        showPublicHome();
     } else if ("public".equals(currentPage)) {
         new AlertDialog.Builder(this).setTitle("Exit JDPS?")
             .setMessage("Do you want to close the app?")
