@@ -48,7 +48,7 @@ private boolean navigatingBack = false;
         if (Build.VERSION.SDK_INT >= 21) {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
-        showSplashScreen();
+        showPublicHome();
     }
 
     private void showSplashScreen() {
@@ -180,6 +180,21 @@ private boolean navigatingBack = false;
         developerLp.topMargin = dp(2);
         page.addView(developer, developerLp);
         setContentView(page);
+        announceEnglishWelcomeOnce();
+    }
+
+    private void announceEnglishWelcomeOnce() {
+        if (welcomeAnnounced) return;
+        welcomeAnnounced = true;
+        try {
+            ttsHolder = new android.speech.tts.TextToSpeech(this, status -> {
+                if (status == android.speech.tts.TextToSpeech.SUCCESS && ttsHolder != null) {
+                    int languageResult = ttsHolder.setLanguage(Locale.US);
+                    ttsHolder.setSpeechRate(0.9f);
+                    ttsHolder.speak("Welcome to Junior Delhi Public School.", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "JDPS_WELCOME_EN");
+                }
+            });
+        } catch (Exception ignored) {}
     }
 
     private void publicTile(LinearLayout parent, String icon, String title, String desc, Runnable action) {
