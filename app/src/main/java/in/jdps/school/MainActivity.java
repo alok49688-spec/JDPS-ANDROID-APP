@@ -573,6 +573,14 @@ private boolean navigatingBack = false;
         phonepe.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
         choices.addView(phonepe, lp(-1, 58));
 
+        RadioButton paytm = new RadioButton(this);
+        paytm.setId(View.generateViewId());
+        paytm.setText("  Paytm");
+        paytm.setTextSize(16); paytm.setTextColor(DARK);
+        setPaymentAppIcon(paytm, "net.one97.paytm", "P");
+        paytm.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
+        choices.addView(paytm, lp(-1, 58));
+
         RadioButton cash = new RadioButton(this);
         cash.setId(View.generateViewId());
         cash.setText("  Cash payment at school");
@@ -598,7 +606,8 @@ private boolean navigatingBack = false;
                 return;
             }
             String mode = selected == gpay.getId() ? "GOOGLE_PAY" :
-                selected == phonepe.getId() ? "PHONEPE" : "CASH";
+                selected == phonepe.getId() ? "PHONEPE" :
+                selected == paytm.getId() ? "PAYTM" : "CASH";
             try { record.put("paymentMode", mode); }
             catch (Exception ex) { toast("Could not save payment choice"); return; }
             next.setEnabled(false);
@@ -629,7 +638,8 @@ private boolean navigatingBack = false;
             Uri.encode("JDPS Registration " + registrationId);
         Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
         String packageName = "GOOGLE_PAY".equals(mode)
-            ? "com.google.android.apps.nbu.paisa.user" : "com.phonepe.app";
+            ? "com.google.android.apps.nbu.paisa.user"
+            : "PHONEPE".equals(mode) ? "com.phonepe.app" : "net.one97.paytm";
         intent.setPackage(packageName);
         try {
             startActivity(intent);
@@ -1246,7 +1256,7 @@ private boolean navigatingBack = false;
                     saveButton.setEnabled(true);
                     String mode = record.optString("paymentMode", "");
                     toast("Registration submitted. Payment status: PENDING.");
-                    if ("GOOGLE_PAY".equals(mode) || "PHONEPE".equals(mode)) {
+                    if ("GOOGLE_PAY".equals(mode) || "PHONEPE".equals(mode) || "PAYTM".equals(mode)) {
                         launchUpiPayment(registrationId, mode);
                     } else {
                         toast("Cash selected. Please pay ₹500 at school. Admin will verify and mark PAID.");
