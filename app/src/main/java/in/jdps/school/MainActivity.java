@@ -51,46 +51,72 @@ private boolean navigatingBack = false;
 
     private void showPublicHome() {
         LinearLayout page = column();
-        page.setPadding(dp(18), dp(18), dp(18), dp(24));
+        page.setPadding(dp(18), dp(18), dp(18), dp(12));
         page.setBackgroundColor(Color.rgb(239, 247, 255));
+
         LinearLayout top = row();
+        top.setGravity(Gravity.CENTER_VERTICAL);
         ImageView logo = new ImageView(this);
         int logoId = getResources().getIdentifier("ic_launcher", "mipmap", getPackageName());
         if (logoId != 0) logo.setImageResource(logoId);
         logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        top.addView(logo, lp(52, 52));
+        top.addView(logo, lp(76, 76));
+
         LinearLayout school = column();
-        school.setPadding(dp(10), 0, 0, 0);
-        school.addView(text("Junior Delhi Public School", 16, DARK, true));
+        school.setGravity(Gravity.CENTER_VERTICAL);
+        school.setPadding(dp(12), 0, 0, 0);
+        school.addView(text("Junior Delhi Public School", 17, DARK, true));
         school.addView(text("Lalganj • Vaishali, Bihar", 11, MUTED, false));
         top.addView(school, new LinearLayout.LayoutParams(0, -2, 1));
         Button admin = button("Admin");
         admin.setTextSize(11);
-        top.addView(admin, lp(72, 40));
+        top.addView(admin, lp(76, 42));
         admin.setOnClickListener(v -> requestAdminAccess());
         page.addView(top);
+
         LinearLayout hero = column();
-        hero.setPadding(dp(20), dp(22), dp(20), dp(22));
+        hero.setGravity(Gravity.CENTER_VERTICAL);
+        hero.setPadding(dp(20), dp(24), dp(20), dp(24));
         hero.setBackground(shape(Color.WHITE, 24));
-        hero.addView(text("Welcome to JDPS! 🌈", 25, Color.rgb(35, 75, 125), true));
+        TextView welcome = text("Welcome to JDPS! 🌈", 25, Color.rgb(35, 75, 125), true);
+        hero.addView(welcome);
         TextView sub = text("Learn • Play • Grow • Shine", 13, MUTED, true);
-        sub.setPadding(0, dp(7), 0, 0);
+        sub.setPadding(0, dp(8), 0, 0);
         hero.addView(sub);
-        LinearLayout.LayoutParams hp = lp(-1, -2); hp.topMargin = dp(18);
+        LinearLayout.LayoutParams hp = lp(-1, -2);
+        hp.topMargin = dp(18);
         page.addView(hero, hp);
+
         TextView prompt = text("What would you like to do today?", 17, DARK, true);
         prompt.setPadding(dp(3), dp(22), 0, dp(10));
         page.addView(prompt);
+
         LinearLayout first = row();
-        publicTile(first, "👩‍🏫", "Teacher Login", "Check homework & manage classes", () -> requestTeacherAccess());
+        publicTile(first, "👩‍🏫", "Teacher Login", "Homework review & class schedule", () -> requestTeacherAccess());
         publicTile(first, "🎥", "Online Class", "Join your class meeting", () -> showOnlineClasses());
         page.addView(first);
+
         LinearLayout second = row();
         publicTile(second, "📸", "Submit Homework", "Send your notebook pages", () -> studentHomeworkPage());
         publicTile(second, "📝", "Student Registration", "Register a new student", () -> showShell("admission"));
         page.addView(second);
+
         TextView footer = text("A happy place for every young learner 💙", 12, MUTED, false);
-        footer.setGravity(Gravity.CENTER); footer.setPadding(0, dp(22), 0, 0); page.addView(footer);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0, dp(22), 0, dp(8));
+        page.addView(footer);
+
+        LinearLayout developer = row();
+        developer.setGravity(Gravity.CENTER);
+        TextView developerLabel = text("Developer", 9, MUTED, false);
+        TextView developerName = text("A.K. Shukla", 9, DARK, true);
+        developer.addView(developerLabel);
+        TextView separator = text("  •  ", 9, MUTED, false);
+        developer.addView(separator);
+        developer.addView(developerName);
+        LinearLayout.LayoutParams developerLp = lp(-1, -2);
+        developerLp.topMargin = dp(2);
+        page.addView(developer, developerLp);
         setContentView(page);
     }
 
@@ -548,68 +574,22 @@ private boolean navigatingBack = false;
     }
 
     private void homePage() {
-        body.setPadding(dp(16), dp(16), dp(16), dp(26));
+        body.setPadding(dp(18), dp(22), dp(18), dp(26));
+        TextView welcome = text("Teacher Dashboard", 23, DARK, true);
+        body.addView(welcome);
+        TextView subtitle = text("Choose what you need to manage today.", 12, MUTED, false);
+        subtitle.setPadding(0, dp(5), 0, dp(18));
+        body.addView(subtitle);
 
-        TextView eyebrow = text("JUNIOR DELHI PUBLIC SCHOOL", 10, Color.rgb(38, 112, 72), true);
-        eyebrow.setLetterSpacing(0.10f);
-        eyebrow.setPadding(dp(2), 0, 0, dp(10));
-        body.addView(eyebrow);
+        LinearLayout services = row();
+        dashboardTile(services, "📚", "Homework Review", "Review student submissions", () -> loadHomeworkSubmissions());
+        dashboardTile(services, "🗓️", "Schedule Online Class", "Create and manage class links", () -> showOnlineClasses());
+        body.addView(services);
 
-        LinearLayout hero = column();
-        hero.setPadding(dp(18), dp(18), dp(18), dp(18));
-        hero.setBackground(outline(Color.WHITE, 24, Color.rgb(224, 231, 220)));
-        ImageView campus = new ImageView(this);
-        int campusId = getResources().getIdentifier("jdps_campus", "drawable", getPackageName());
-        if (campusId != 0) {
-            campus.setImageResource(campusId);
-            campus.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            campus.setBackground(shape(Color.rgb(238, 243, 232), 18));
-            campus.setClipToOutline(true);
-            hero.addView(campus, lp(-1, 156));
-        } else {
-            LinearLayout campusFallback = column();
-            campusFallback.setGravity(Gravity.CENTER);
-            campusFallback.setBackground(shape(Color.rgb(34, 103, 67), 18));
-            campusFallback.addView(text("JDPS  •  LALGANJ", 22, Color.WHITE, true));
-            campusFallback.addView(text("SCHOOL CAMPUS", 10, Color.rgb(255, 224, 130), true));
-            hero.addView(campusFallback, lp(-1, 156));
-        }
-        TextView name = text("Welcome to JDPS", 23, DARK, true);
-        name.setPadding(0, dp(15), 0, dp(4));
-        hero.addView(name);
-        hero.addView(text("A joyful place to learn, grow and shine.", 12, MUTED, false));
-        TextView role = text(("admin".equals(staffRole) ? "ADMINISTRATOR" : "TEACHER") + "  •  STAFF PORTAL", 10, Color.rgb(38, 112, 72), true);
-        role.setPadding(0, dp(12), 0, 0);
-        hero.addView(role);
-        body.addView(hero);
-
-        LinearLayout stats = row();
-        stats.setPadding(0, dp(12), 0, dp(6));
-        statCard(stats, "SCHOOL", "JDPS");
-        statCard(stats, "CLASSES", "PG–VIII");
-        statCard(stats, "MEDIUM", "English");
-        body.addView(stats);
-
-        sectionTitle("School Management", "Select a service");
-        LinearLayout r1 = row();
-        dashboardTile(r1, "🎓", "Admissions", "Student registration", () -> showShell("admission"));
-        dashboardTile(r1, "🎥", "Online Classes", "Class links & schedule", () -> showOnlineClasses());
-        body.addView(r1);
-        LinearLayout r2 = row();
-        dashboardTile(r2, "📚", "Homework Review", "View student uploads", () -> loadHomeworkSubmissions());
-        dashboardTile(r2, "📢", "Notice Studio", "Create Hindi / English notices", () -> showShell("notice"));
-        body.addView(r2);
-        LinearLayout r3 = row();
-        dashboardTile(r3, "👩‍🏫", "Our Team", "School staff information", () -> showShell("staff"));
-        dashboardTile(r3, "🗂️", "Student Directory", "View registration records", () -> showRecords());
-        body.addView(r3);
-        LinearLayout r4 = row();
-        dashboardTile(r4, "👨‍👩‍👧", "Parent Connect", "Contact information", () -> showShell("parents"));
-        dashboardTile(r4, "📲", "Share JDPS", "Share school app", () -> shareInstalledApk());
-        body.addView(r4);
-
-        sectionTitle("School Information", "Junior Delhi Public School • Lalganj");
-        cardText("CBSE • English Medium\\nClasses: Play Group to Class 8\\nJalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\\nContact: 7033703370");
+        TextView note = text("Authorized teacher access", 10, MUTED, false);
+        note.setGravity(Gravity.CENTER);
+        note.setPadding(0, dp(22), 0, 0);
+        body.addView(note);
     }
 
     private void dashboardTile(LinearLayout parent, String glyph, String heading, String sub, Runnable action) {
