@@ -62,25 +62,25 @@ private boolean navigatingBack = false;
             Bitmap bitmap = BitmapFactory.decodeStream(in);
             campus.setImageBitmap(bitmap);
         } catch (Exception ignored) {}
-        campus.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        campus.setBackground(shape(Color.WHITE, 22));
+        // Preserve the original landscape photo proportions; never crop or stretch it.
+        campus.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        campus.setAdjustViewBounds(true);
+        campus.setBackground(shape(Color.WHITE, 18));
         campus.setClipToOutline(true);
-        splash.addView(campus, lp(-1, 0));
-        LinearLayout.LayoutParams campusLp = (LinearLayout.LayoutParams) campus.getLayoutParams();
-        campusLp.height = 0; campusLp.weight = 1; campus.setLayoutParams(campusLp);
-        TextView title = text("जूनियर दिल्ली पब्लिक स्कूल", 23, Color.WHITE, true);
-        title.setGravity(Gravity.CENTER);
-        title.setPadding(0, dp(22), 0, dp(8));
-        splash.addView(title);
-        TextView school = text("में आपका स्वागत है", 18, Color.rgb(244, 214, 139), true);
-        school.setGravity(Gravity.CENTER);
-        splash.addView(school);
+        LinearLayout.LayoutParams campusLp = lp(-1, dp(430));
+        campusLp.gravity = Gravity.CENTER;
+        splash.addView(campus, campusLp);
+
+        TextView welcome = text("Welcome to JDPS", 24, Color.WHITE, true);
+        welcome.setGravity(Gravity.CENTER);
+        welcome.setPadding(0, dp(20), 0, dp(8));
+        splash.addView(welcome, lp(-1, -2));
         setContentView(splash);
         if (Build.VERSION.SDK_INT >= 21) {
-            campus.setAlpha(0f); title.setAlpha(0f); school.setAlpha(0f);
+            campus.setAlpha(0f); welcome.setAlpha(0f);
             campus.animate().alpha(1f).setDuration(550).start();
-            title.animate().alpha(1f).setDuration(650).setStartDelay(250).start();
-            school.animate().alpha(1f).setDuration(650).setStartDelay(350).start();
+            welcome.animate().alpha(1f).setDuration(650).setStartDelay(250).start();
+            
         }
         try {
             ttsHolder = new android.speech.tts.TextToSpeech(this, status -> {
