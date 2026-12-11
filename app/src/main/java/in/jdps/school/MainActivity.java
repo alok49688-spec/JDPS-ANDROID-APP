@@ -33,6 +33,7 @@ public class MainActivity extends Activity {
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
 private boolean navigatingBack = false;
+    private boolean welcomeAnnounced = false;
     private static final int HOMEWORK_PICKER_REQUEST = 44;
     private String pendingHomeworkClass, pendingHomeworkRoll, pendingHomeworkStudent, pendingHomeworkSubject;
     private final ArrayList<Uri> pendingHomeworkUris = new ArrayList<>();
