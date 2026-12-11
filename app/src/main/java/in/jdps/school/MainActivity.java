@@ -34,7 +34,7 @@ public class MainActivity extends Activity {
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
 private boolean navigatingBack = false;
     private static final int HOMEWORK_PICKER_REQUEST = 44;
-    private String pendingHomeworkClass, pendingHomeworkStudent, pendingHomeworkSubject;
+    private String pendingHomeworkClass, pendingHomeworkRoll, pendingHomeworkStudent, pendingHomeworkSubject;
     private final ArrayList<Uri> pendingHomeworkUris = new ArrayList<>();
     private String staffRole = "teacher";
     private String staffPassword = "";
@@ -137,12 +137,59 @@ private boolean navigatingBack = false;
     private void studentHomeworkPage() {
         LinearLayout page = column(); page.setPadding(dp(20), dp(22), dp(20), dp(24)); page.setBackgroundColor(BG);
         page.addView(text("Submit Homework", 23, DARK, true));
-        page.addView(text("Upload up to 8 notebook photos. They are stored privately in the school's Drive.", 13, MUTED, false));
+        page.addView(text("Select your class and roll number. Your name will appear automatically.", 13, MUTED, false));
         Spinner cls = new Spinner(this);
-        String[] classes = {"Select class", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8"};
+        String[] classes = {"Select class", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6"};
         cls.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, classes));
         page.addView(cls, lp(-1, 52));
-        EditText student = new EditText(this); student.setHint("Student name"); page.addView(student, lp(-1, 52));
+
+        Spinner roll = new Spinner(this);
+        roll.setEnabled(false);
+        page.addView(roll, lp(-1, 52));
+        TextView student = text("Student name will appear here", 14, MUTED, true);
+        student.setPadding(dp(12), dp(13), dp(12), dp(13));
+        student.setBackground(outline(Color.WHITE, 12, LINE));
+        page.addView(student, lp(-1, 48));
+
+        final HashMap<String, String> roster = loadStudentRoster();
+        final ArrayList<String> selectedRolls = new ArrayList<>();
+        final String[] selectedRoll = {""};
+        final String[] selectedClass = {""};
+        cls.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                selectedRolls.clear(); selectedRoll[0] = ""; selectedClass[0] = "";
+                student.setText("Student name will appear here");
+                if (position == 0) {
+                    roll.setEnabled(false);
+                    roll.setAdapter(new ArrayAdapter<>(MainActivity.this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Select class first"}));
+                    return;
+                }
+                selectedClass[0] = classes[position];
+                ArrayList<String> choices = new ArrayList<>(); choices.add("Select roll number");
+                String prefix = classes[position] + "|";
+                for (String key : roster.keySet()) if (key.startsWith(prefix)) selectedRolls.add(key.substring(prefix.length()));
+                Collections.sort(selectedRolls, (a,b) -> {
+                    try { return Integer.compare(Integer.parseInt(a), Integer.parseInt(b)); }
+                    catch (Exception ex) { return a.compareToIgnoreCase(b); }
+                });
+                choices.addAll(selectedRolls);
+                roll.setEnabled(true);
+                roll.setAdapter(new ArrayAdapter<>(MainActivity.this, android.R.layout.simple_spinner_dropdown_item, choices));
+            }
+        });
+        roll.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                if (position == 0 || selectedClass[0].isEmpty()) {
+                    selectedRoll[0] = ""; student.setText("Student name will appear here"); return;
+                }
+                selectedRoll[0] = selectedRolls.get(position - 1);
+                String name = roster.get(selectedClass[0] + "|" + selectedRoll[0]);
+                student.setText(name == null ? "Student not found" : name);
+            }
+        });
+
         Spinner subject = new Spinner(this);
         String[] subjects = {"Select subject", "English", "Hindi", "Mathematics", "Science", "Social Studies", "Computer"};
         subject.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, subjects));
@@ -151,10 +198,11 @@ private boolean navigatingBack = false;
         selected.setPadding(0, dp(8), 0, dp(8)); page.addView(selected);
         Button choose = button("Choose photos (up to 8)"); page.addView(choose, lp(-1, 50));
         choose.setOnClickListener(v -> {
-            if (cls.getSelectedItemPosition() == 0 || student.length() == 0 || subject.getSelectedItemPosition() == 0) {
-                toast("Select class, subject and enter student name first"); return;
+            if (selectedClass[0].isEmpty() || selectedRoll[0].isEmpty() || subject.getSelectedItemPosition() == 0) {
+                toast("Select class, roll number and subject first"); return;
             }
-            pendingHomeworkClass = cls.getSelectedItem().toString();
+            pendingHomeworkClass = selectedClass[0];
+            pendingHomeworkRoll = selectedRoll[0];
             pendingHomeworkStudent = student.getText().toString().trim();
             pendingHomeworkSubject = subject.getSelectedItem().toString();
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
@@ -168,6 +216,24 @@ private boolean navigatingBack = false;
         page.addView(back, bp); back.setOnClickListener(v -> showPublicHome()); setContentView(page);
     }
 
+    private HashMap<String, String> loadStudentRoster() {
+        HashMap<String, String> roster = new HashMap<>();
+        try (InputStream in = getAssets().open("student_roster.json");
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096]; int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            JSONArray students = new JSONArray(out.toString("UTF-8"));
+            for (int i = 0; i < students.length(); i++) {
+                JSONObject item = students.optJSONObject(i);
+                if (item == null) continue;
+                roster.put(item.optString("className") + "|" + item.optString("rollNumber"), item.optString("name"));
+            }
+        } catch (Exception ex) {
+            toast("Student list could not be loaded. Please contact school office.");
+        }
+        return roster;
+    }
+
     private void uploadSelectedHomework() {
         if (pendingHomeworkUris.isEmpty()) { toast("Please choose homework photos first"); return; }
         final ProgressDialog progress = ProgressDialog.show(this, "Uploading", "Please wait while photos upload...", true, false);
@@ -177,6 +243,7 @@ private boolean navigatingBack = false;
                 payload.put("action", "submitHomework");
                 payload.put("key", SHEETS_API_KEY);
                 payload.put("student", pendingHomeworkStudent);
+                payload.put("rollNumber", pendingHomeworkRoll == null ? "" : pendingHomeworkRoll);
                 payload.put("className", pendingHomeworkClass);
                 payload.put("subject", pendingHomeworkSubject);
                 payload.put("homeworkDate", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
