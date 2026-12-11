@@ -80,9 +80,11 @@ private boolean navigatingBack = false;
             school.animate().alpha(1f).setDuration(650).setStartDelay(350).start();
         }
         try {
-            android.speech.tts.TextToSpeech tts = new android.speech.tts.TextToSpeech(this, status -> {
-                if (status == android.speech.tts.TextToSpeech.SUCCESS) {
-                    ttsHolder = null;
+            ttsHolder = new android.speech.tts.TextToSpeech(this, status -> {
+                if (status == android.speech.tts.TextToSpeech.SUCCESS && ttsHolder != null) {
+                    ttsHolder.setLanguage(Locale.US);
+                    ttsHolder.setSpeechRate(0.92f);
+                    ttsHolder.speak("Welcome to Junior Delhi Public School!", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "JDPS_WELCOME");
                 }
             });
         } catch (Exception ignored) {}
