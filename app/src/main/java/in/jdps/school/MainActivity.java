@@ -11,6 +11,7 @@ import android.widget.*;
 import android.graphics.drawable.GradientDrawable;
 import androidx.core.content.FileProvider;
 import java.io.*;
+import java.net.*;
 import java.nio.charset.StandardCharsets;
 import java.text.SimpleDateFormat;
 import java.util.*;
@@ -18,24 +19,354 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
-    private static final int GREEN = Color.rgb(0, 125, 62);
-    private static final int DARK = Color.rgb(0, 76, 43);
-    private static final int DEEP = Color.rgb(0, 57, 34);
-    private static final int YELLOW = Color.rgb(255, 211, 55);
-    private static final int BG = Color.rgb(246, 249, 243);
-    private static final int MUTED = Color.rgb(105, 117, 108);
+    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbx43R-m6BVaD3-w3ay9s9Ur5yAV577tP3Ak4BT9-2WNf2j_Xti2uGTFx2n9Ztdj_Xt5/exec";
+    private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
+    private static final int GREEN = Color.rgb(79, 70, 229);
+    private static final int DARK = Color.rgb(17, 24, 39);
+    private static final int DEEP = Color.rgb(24, 31, 54);
+    private static final int YELLOW = Color.rgb(199, 210, 254);
+    private static final int BG = Color.rgb(246, 247, 251);
+    private static final int MUTED = Color.rgb(107, 114, 128);
+    private static final int LINE = Color.rgb(229, 231, 239);
+    private static final int SOFT_GREEN = Color.rgb(238, 242, 255);
     private LinearLayout root, body;
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
 private boolean navigatingBack = false;
+    private static final int HOMEWORK_PICKER_REQUEST = 44;
+    private String pendingHomeworkClass, pendingHomeworkRoll, pendingHomeworkStudent, pendingHomeworkSubject;
+    private final ArrayList<Uri> pendingHomeworkUris = new ArrayList<>();
+    private String staffRole = "teacher";
+    private String staffPassword = "";
+    private boolean staffSession = false;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(DEEP);
-        getWindow().setNavigationBarColor(DEEP);
+        getWindow().setStatusBarColor(Color.rgb(24, 31, 54));
+        getWindow().setNavigationBarColor(Color.WHITE);
         if (Build.VERSION.SDK_INT >= 21) {
-            getWindow().getDecorView().setSystemUiVisibility(0);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
-        showLogin();
+        showSplashScreen();
+    }
+
+    private void showSplashScreen() {
+        LinearLayout splash = column();
+        splash.setGravity(Gravity.CENTER);
+        splash.setPadding(dp(22), dp(24), dp(22), dp(24));
+        splash.setBackgroundColor(Color.rgb(18, 52, 91));
+        ImageView campus = new ImageView(this);
+        try (InputStream in = getAssets().open("jdps_campus.jpg")) {
+            Bitmap bitmap = BitmapFactory.decodeStream(in);
+            campus.setImageBitmap(bitmap);
+        } catch (Exception ignored) {}
+        campus.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        campus.setBackground(shape(Color.WHITE, 22));
+        campus.setClipToOutline(true);
+        splash.addView(campus, lp(-1, 0));
+        LinearLayout.LayoutParams campusLp = (LinearLayout.LayoutParams) campus.getLayoutParams();
+        campusLp.height = 0; campusLp.weight = 1; campus.setLayoutParams(campusLp);
+        TextView title = text("WELCOME TO JDPS", 27, Color.WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(22), 0, dp(8));
+        splash.addView(title);
+        TextView school = text("Junior Delhi Public School • Lalganj", 13, Color.rgb(225,238,255), true);
+        school.setGravity(Gravity.CENTER);
+        splash.addView(school);
+        setContentView(splash);
+        if (Build.VERSION.SDK_INT >= 21) {
+            campus.setAlpha(0f); title.setAlpha(0f); school.setAlpha(0f);
+            campus.animate().alpha(1f).setDuration(550).start();
+            title.animate().alpha(1f).setDuration(650).setStartDelay(250).start();
+            school.animate().alpha(1f).setDuration(650).setStartDelay(350).start();
+        }
+        try {
+            ttsHolder = new android.speech.tts.TextToSpeech(this, status -> {
+                if (status == android.speech.tts.TextToSpeech.SUCCESS && ttsHolder != null) {
+                    ttsHolder.setLanguage(Locale.US);
+                    ttsHolder.setSpeechRate(0.92f);
+                    ttsHolder.speak("Welcome to Junior Delhi Public School!", android.speech.tts.TextToSpeech.QUEUE_FLUSH, null, "JDPS_WELCOME");
+                }
+            });
+        } catch (Exception ignored) {}
+        new Handler().postDelayed(() -> showPublicHome(), 2100);
+    }
+    private android.speech.tts.TextToSpeech ttsHolder;
+
+    private void showPublicHome() {
+        currentPage = "public";
+        pageHistory.clear();
+        LinearLayout page = column();
+        page.setPadding(dp(18), dp(18), dp(18), dp(12));
+        page.setBackgroundColor(Color.rgb(239, 247, 255));
+
+        LinearLayout top = row();
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView logo = new ImageView(this);
+        int logoId = getResources().getIdentifier("ic_launcher", "mipmap", getPackageName());
+        if (logoId != 0) logo.setImageResource(logoId);
+        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        top.addView(logo, lp(76, 76));
+
+        LinearLayout school = column();
+        school.setGravity(Gravity.CENTER_VERTICAL);
+        school.setPadding(dp(12), 0, 0, 0);
+        school.addView(text("Junior Delhi Public School", 17, DARK, true));
+        school.addView(text("Lalganj • Vaishali, Bihar", 11, MUTED, false));
+        top.addView(school, new LinearLayout.LayoutParams(0, -2, 1));
+        Button admin = button("Admin");
+        admin.setTextSize(11);
+        top.addView(admin, lp(76, 42));
+        admin.setOnClickListener(v -> requestAdminAccess());
+        page.addView(top);
+
+        LinearLayout hero = column();
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding(dp(12), dp(12), dp(12), dp(12));
+        hero.setBackground(shape(Color.WHITE, 24));
+        ImageView campus = new ImageView(this);
+        try (InputStream in = getAssets().open("jdps_campus.jpg")) {
+            campus.setImageBitmap(BitmapFactory.decodeStream(in));
+        } catch (Exception ignored) {}
+        campus.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        campus.setBackground(shape(Color.rgb(230,239,250), 18));
+        campus.setClipToOutline(true);
+        hero.addView(campus, lp(-1, 174));
+        TextView welcome = text("Welcome to JDPS!", 23, Color.rgb(35, 75, 125), true);
+        welcome.setPadding(0, dp(12), 0, dp(2));
+        hero.addView(welcome);
+        hero.addView(text("Learn • Play • Grow • Shine", 12, MUTED, true));
+        LinearLayout.LayoutParams hp = lp(-1, -2);
+        hp.topMargin = dp(14);
+        page.addView(hero, hp);
+
+        TextView prompt = text("What would you like to do today?", 17, DARK, true);
+        prompt.setPadding(dp(3), dp(22), 0, dp(10));
+        page.addView(prompt);
+
+        LinearLayout first = row();
+        publicTile(first, "👩‍🏫", "Teacher Login", "Homework review & class schedule", () -> requestTeacherAccess());
+        publicTile(first, "🎥", "Online Class", "Join your class meeting", () -> showOnlineClasses());
+        page.addView(first);
+
+        LinearLayout second = row();
+        publicTile(second, "📸", "Submit Homework", "Send your notebook pages", () -> studentHomeworkPage());
+        publicTile(second, "📝", "Student Registration", "Register a new student", () -> showShell("admission"));
+        page.addView(second);
+
+        TextView footer = text("A happy place for every young learner 💙", 12, MUTED, false);
+        footer.setGravity(Gravity.CENTER);
+        footer.setPadding(0, dp(22), 0, dp(8));
+        page.addView(footer);
+
+        LinearLayout developer = row();
+        developer.setGravity(Gravity.CENTER);
+        TextView developerLabel = text("Developer", 9, MUTED, false);
+        TextView developerName = text("A.K. SHUKLA", 10, Color.rgb(28,65,112), true);
+        TextView akBadge = text("AK", 12, Color.WHITE, true);
+        akBadge.setGravity(Gravity.CENTER);
+        akBadge.setBackground(shape(Color.rgb(28,65,112), 30));
+        LinearLayout.LayoutParams akp = lp(34,34); akp.rightMargin = dp(7);
+        developer.addView(developerLabel);
+        developer.addView(text("  •  ", 9, MUTED, false));
+        developer.addView(akBadge, akp);
+        developer.addView(developerName);
+        LinearLayout.LayoutParams developerLp = lp(-1, -2);
+        developerLp.topMargin = dp(2);
+        page.addView(developer, developerLp);
+        setContentView(page);
+    }
+
+    private void publicTile(LinearLayout parent, String icon, String title, String desc, Runnable action) {
+        LinearLayout card = column(); card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(15), dp(12), dp(15));
+        card.setBackground(outline(Color.WHITE, 20, Color.rgb(222, 234, 247)));
+        card.addView(text(icon, 31, DARK, true));
+        TextView heading = text(title, 14, DARK, true); heading.setPadding(0, dp(8), 0, dp(3)); card.addView(heading);
+        card.addView(text(desc, 10, MUTED, false));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(150), 1);
+        p.setMargins(dp(4), dp(5), dp(4), dp(5)); parent.addView(card, p);
+        card.setOnClickListener(v -> action.run());
+    }
+
+    private void requestTeacherAccess() {
+        EditText password = new EditText(this); password.setSingleLine(true);
+        password.setHint("Teacher password"); password.setInputType(129);
+        new AlertDialog.Builder(this).setTitle("Teacher Login").setView(password)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Login", (d, w) -> {
+                if ("ALOK29".equals(password.getText().toString())) {
+                    staffRole = "teacher"; staffPassword = password.getText().toString(); staffSession = true;
+                    getSharedPreferences(PREF, 0).edit().putString("staff_role", staffRole).putString("staff_password", staffPassword).apply();
+                    showShell("home");
+                } else toast("Incorrect teacher password");
+            }).show();
+    }
+
+    private void requestAdminAccess() {
+        EditText password = new EditText(this); password.setSingleLine(true);
+        password.setHint("Admin password"); password.setInputType(129);
+        new AlertDialog.Builder(this).setTitle("Admin Panel").setView(password)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue", (d, w) -> {
+                if ("ADMIN29".equals(password.getText().toString())) {
+                    staffRole = "admin"; staffPassword = password.getText().toString(); staffSession = true;
+                    getSharedPreferences(PREF, 0).edit().putString("staff_role", staffRole).putString("staff_password", staffPassword).apply();
+                    showShell("admin");
+                } else toast("Incorrect admin password");
+            }).show();
+    }
+
+    private void studentHomeworkPage() {
+        currentPage = "studentHomework";
+        LinearLayout page = column(); page.setPadding(dp(20), dp(22), dp(20), dp(24)); page.setBackgroundColor(BG);
+        Button topBack = button("← Back"); page.addView(topBack, lp(110, 42));
+        topBack.setOnClickListener(v -> showPublicHome());
+        page.addView(text("Submit Homework", 23, DARK, true));
+        page.addView(text("Select your class and roll number. Your name will appear automatically.", 13, MUTED, false));
+        Spinner cls = new Spinner(this);
+        String[] classes = {"Select class", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6"};
+        cls.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, classes));
+        page.addView(cls, lp(-1, 52));
+
+        Spinner roll = new Spinner(this);
+        roll.setEnabled(false);
+        page.addView(roll, lp(-1, 52));
+        TextView student = text("Student name will appear here", 14, MUTED, true);
+        student.setPadding(dp(12), dp(13), dp(12), dp(13));
+        student.setBackground(outline(Color.WHITE, 12, LINE));
+        page.addView(student, lp(-1, 48));
+
+        final HashMap<String, String> roster = loadStudentRoster();
+        final ArrayList<String> selectedRolls = new ArrayList<>();
+        final String[] selectedRoll = {""};
+        final String[] selectedClass = {""};
+        cls.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                selectedRolls.clear(); selectedRoll[0] = ""; selectedClass[0] = "";
+                student.setText("Student name will appear here");
+                if (position == 0) {
+                    roll.setEnabled(false);
+                    roll.setAdapter(new ArrayAdapter<>(MainActivity.this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Select class first"}));
+                    return;
+                }
+                selectedClass[0] = classes[position];
+                ArrayList<String> choices = new ArrayList<>(); choices.add("Select roll number");
+                String prefix = classes[position] + "|";
+                for (String key : roster.keySet()) if (key.startsWith(prefix)) selectedRolls.add(key.substring(prefix.length()));
+                Collections.sort(selectedRolls, (a,b) -> {
+                    try { return Integer.compare(Integer.parseInt(a), Integer.parseInt(b)); }
+                    catch (Exception ex) { return a.compareToIgnoreCase(b); }
+                });
+                choices.addAll(selectedRolls);
+                roll.setEnabled(true);
+                roll.setAdapter(new ArrayAdapter<>(MainActivity.this, android.R.layout.simple_spinner_dropdown_item, choices));
+            }
+        });
+        roll.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
+            @Override public void onNothingSelected(android.widget.AdapterView<?> parent) {}
+            @Override public void onItemSelected(android.widget.AdapterView<?> parent, View view, int position, long id) {
+                if (position == 0 || selectedClass[0].isEmpty()) {
+                    selectedRoll[0] = ""; student.setText("Student name will appear here"); return;
+                }
+                selectedRoll[0] = selectedRolls.get(position - 1);
+                String name = roster.get(selectedClass[0] + "|" + selectedRoll[0]);
+                student.setText(name == null ? "Student not found" : name);
+            }
+        });
+
+        Spinner subject = new Spinner(this);
+        String[] subjects = {"Select subject", "English", "Hindi", "Mathematics", "Science", "Social Studies", "Computer"};
+        subject.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, subjects));
+        page.addView(subject, lp(-1, 52));
+        TextView selected = text("No photos selected", 12, MUTED, false);
+        selected.setPadding(0, dp(8), 0, dp(8)); page.addView(selected);
+        Button choose = button("Choose photos (up to 8)"); page.addView(choose, lp(-1, 50));
+        choose.setOnClickListener(v -> {
+            if (selectedClass[0].isEmpty() || selectedRoll[0].isEmpty() || subject.getSelectedItemPosition() == 0) {
+                toast("Select class, roll number and subject first"); return;
+            }
+            pendingHomeworkClass = selectedClass[0];
+            pendingHomeworkRoll = selectedRoll[0];
+            pendingHomeworkStudent = student.getText().toString().trim();
+            pendingHomeworkSubject = subject.getSelectedItem().toString();
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.setType("image/*"); pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(pick, HOMEWORK_PICKER_REQUEST);
+        });
+        Button upload = button("Submit Homework"); LinearLayout.LayoutParams up = lp(-1, 50); up.topMargin = dp(10); page.addView(upload, up);
+        upload.setOnClickListener(v -> uploadSelectedHomework());
+        Button back = button("Back to Home"); LinearLayout.LayoutParams bp = lp(-1, 48); bp.topMargin = dp(12);
+        page.addView(back, bp); back.setOnClickListener(v -> showPublicHome()); setContentView(page);
+    }
+
+    private HashMap<String, String> loadStudentRoster() {
+        HashMap<String, String> roster = new HashMap<>();
+        try (InputStream in = getAssets().open("student_roster.json");
+             ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+            byte[] buffer = new byte[4096]; int n;
+            while ((n = in.read(buffer)) != -1) out.write(buffer, 0, n);
+            JSONArray students = new JSONArray(out.toString("UTF-8"));
+            for (int i = 0; i < students.length(); i++) {
+                JSONObject item = students.optJSONObject(i);
+                if (item == null) continue;
+                roster.put(item.optString("className") + "|" + item.optString("rollNumber"), item.optString("name"));
+            }
+        } catch (Exception ex) {
+            toast("Student list could not be loaded. Please contact school office.");
+        }
+        return roster;
+    }
+
+    private void uploadSelectedHomework() {
+        if (pendingHomeworkUris.isEmpty()) { toast("Please choose homework photos first"); return; }
+        final ProgressDialog progress = ProgressDialog.show(this, "Uploading", "Please wait while photos upload...", true, false);
+        new Thread(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("action", "submitHomework");
+                payload.put("key", SHEETS_API_KEY);
+                payload.put("student", pendingHomeworkStudent);
+                payload.put("rollNumber", pendingHomeworkRoll == null ? "" : pendingHomeworkRoll);
+                payload.put("className", pendingHomeworkClass);
+                payload.put("subject", pendingHomeworkSubject);
+                payload.put("homeworkDate", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
+                JSONArray files = new JSONArray();
+                for (int i = 0; i < pendingHomeworkUris.size(); i++) {
+                    Uri uri = pendingHomeworkUris.get(i);
+                    byte[] bytes;
+                    try (InputStream in = getContentResolver().openInputStream(uri);
+                         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                        if (in == null) throw new IOException("Cannot read selected photo");
+                        byte[] buffer = new byte[8192]; int n;
+                        while ((n = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, n);
+                            if (out.size() > 5 * 1024 * 1024) throw new IOException("Each photo must be below 5 MB");
+                        }
+                        bytes = out.toByteArray();
+                    }
+                    String mime = getContentResolver().getType(uri);
+                    if (mime == null || !(mime.equals("image/jpeg") || mime.equals("image/png") || mime.equals("image/webp")))
+                        throw new IOException("Only JPG, PNG and WEBP photos are supported");
+                    JSONObject file = new JSONObject();
+                    file.put("fileName", "homework-" + (i + 1) + (mime.equals("image/png") ? ".png" : mime.equals("image/webp") ? ".webp" : ".jpg"));
+                    file.put("mimeType", mime);
+                    file.put("base64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP));
+                    files.put(file);
+                }
+                payload.put("files", files);
+                JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, payload.toString()));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Upload failed"));
+                runOnUiThread(() -> {
+                    progress.dismiss(); pendingHomeworkUris.clear();
+                    toast("Homework submitted successfully!");
+                    showPublicHome();
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> { progress.dismiss(); toast("Upload failed: " + ex.getMessage()); });
+            }
+        }).start();
     }
 
     private GradientDrawable shape(int color, int radius) {
@@ -114,6 +445,12 @@ private boolean navigatingBack = false;
         subtitle.setPadding(0, 0, 0, dp(28));
         page.addView(subtitle);
 
+        Button studentClasses = button("Online Classes  •  Student / Teacher");
+        LinearLayout.LayoutParams classLp = lp(-1, 52);
+        classLp.bottomMargin = dp(22);
+        page.addView(studentClasses, classLp);
+        studentClasses.setOnClickListener(v -> showOnlineClasses());
+
         TextView label = text("STAFF PASSWORD", 11, MUTED, true);
         label.setPadding(dp(3), 0, 0, dp(7));
         page.addView(label);
@@ -155,54 +492,64 @@ private boolean navigatingBack = false;
     }
 
     private void showShell(String page) {
-       if (!navigatingBack && currentPage != null
-        && !page.equals(currentPage)) {
-    pageHistory.push(currentPage);
-}
-currentPage = page;
+        if (!navigatingBack && currentPage != null && !page.equals(currentPage)) pageHistory.push(currentPage);
+        currentPage = page;
         root = column();
         root.setBackgroundColor(BG);
 
         LinearLayout header = row();
-        header.setPadding(dp(17), dp(12), dp(17), dp(12));
-        header.setBackgroundColor(GREEN);
-
-        ImageView logo = new ImageView(this);
-        int logoId = getResources().getIdentifier("ic_launcher", "mipmap", getPackageName());
-        if (logoId != 0) logo.setImageResource(logoId);
-        logo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        logo.setBackground(shape(Color.WHITE, 12));
-        header.addView(logo, lp(44, 44));
-
+        header.setPadding(dp(18), dp(12), dp(18), dp(12));
+        header.setBackgroundColor(Color.WHITE);
+        Button backTop = button("←");
+        backTop.setTextSize(22);
+        header.addView(backTop, lp(46, 42));
+        backTop.setOnClickListener(v -> onBackPressed());
         LinearLayout titles = column();
-        titles.setPadding(dp(11), 0, 0, 0);
-        titles.addView(text("Junior DPS", 21, Color.WHITE, true));
-        titles.addView(text("STAFF MANAGEMENT APP", 10, Color.rgb(235, 255, 235), true));
+        titles.setPadding(dp(12), 0, 0, 0);
+        titles.addView(text("Junior Delhi Public School", 15, DARK, true));
+        titles.addView(text("LALGANJ  •  VAISHALI, BIHAR", 9, MUTED, true));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-
-        TextView badge = text("JDPS", 11, DARK, true);
+        TextView badge = text("STAFF", 9, GREEN, true);
         badge.setGravity(Gravity.CENTER);
-        badge.setBackground(shape(YELLOW, 20));
+        badge.setBackground(shape(SOFT_GREEN, 18));
         header.addView(badge, lp(48, 30));
         root.addView(header);
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
         scroll.setFillViewport(false);
         body = column();
-        body.setPadding(dp(16), dp(16), dp(16), dp(22));
+        body.setPadding(dp(17), dp(18), dp(17), dp(24));
         scroll.addView(body);
         root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
 
-        LinearLayout nav = row();
-        nav.setPadding(dp(3), dp(7), dp(3), dp(7));
-        nav.setBackgroundColor(Color.WHITE);
-        nav.setElevation(dp(8));
-        navItem(nav, "⌂", "Home", "home");
-        navItem(nav, "＋", "Admission", "admission");
-        navItem(nav, "✎", "Notice", "notice");
-        navItem(nav, "★", "Our Team", "staff");
-        navItem(nav, "⚙", "Admin", "admin");
-        root.addView(nav);
+        LinearLayout headerActions = row();
+        headerActions.setGravity(Gravity.CENTER_VERTICAL);
+        Button publicHome = button("Public Home");
+        publicHome.setTextSize(11);
+        headerActions.addView(publicHome, lp(112, 38));
+        publicHome.setOnClickListener(v -> {
+            pageHistory.clear();
+            currentPage = "public";
+            showPublicHome();
+        });
+        Button logout = button("Logout");
+        logout.setTextSize(11);
+        LinearLayout.LayoutParams logoutLp = lp(82, 38);
+        logoutLp.leftMargin = dp(8);
+        headerActions.addView(logout, logoutLp);
+        logout.setOnClickListener(v -> {
+            pageHistory.clear();
+            staffPassword = "";
+            staffSession = false;
+            currentPage = "public";
+            showPublicHome();
+        });
+        LinearLayout.LayoutParams actionsLp = lp(-1, 46);
+        actionsLp.topMargin = dp(8);
+        actionsLp.leftMargin = dp(16);
+        actionsLp.rightMargin = dp(16);
+        root.addView(headerActions, actionsLp);
         setContentView(root);
 
         switch (page) {
@@ -211,21 +558,67 @@ currentPage = page;
             case "staff": staffPage(); break;
             case "parents": parentsPage(); break;
             case "admin": adminPage(); break;
+            case "online": showOnlineClasses(); break;
             default: homePage();
         }
     }
 
     private void navItem(LinearLayout nav, String glyph, String label, String page) {
+        boolean active = page.equals(currentPage);
         LinearLayout item = column();
         item.setGravity(Gravity.CENTER);
-        TextView icon = text(glyph, 21, page.equals(currentPage) ? GREEN : MUTED, true);
+        item.setPadding(dp(3), dp(8), dp(3), dp(8));
+        TextView icon = text(glyph, 20, active ? GREEN : MUTED, true);
         icon.setGravity(Gravity.CENTER);
         item.addView(icon);
-        TextView caption = text(label, 9, page.equals(currentPage) ? GREEN : MUTED, true);
+        TextView caption = text(label, 9, active ? GREEN : MUTED, active);
+        caption.setGravity(Gravity.CENTER);
+        item.addView(caption);
+        if (active) item.setBackground(shape(SOFT_GREEN, 13));
+        nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
+        item.setOnClickListener(v -> {
+            if ("admin".equals(page)) requestAdminAccess();
+            else showShell(page);
+        });
+    }
+
+    private void navItemShare(LinearLayout nav) {
+        LinearLayout item = column();
+        item.setGravity(Gravity.CENTER);
+        item.setPadding(dp(3), dp(8), dp(3), dp(8));
+        TextView icon = text("↗", 20, MUTED, true);
+        icon.setGravity(Gravity.CENTER);
+        item.addView(icon);
+        TextView caption = text("Share", 9, MUTED, false);
         caption.setGravity(Gravity.CENTER);
         item.addView(caption);
         nav.addView(item, new LinearLayout.LayoutParams(0, -2, 1));
-        item.setOnClickListener(v -> showShell(page));
+        item.setOnClickListener(v -> shareInstalledApk());
+    }
+
+    private void shareInstalledApk() {
+        try {
+            File source = new File(getApplicationInfo().sourceDir);
+            File apk = new File(getCacheDir(), "JDPS-Staff-App.apk");
+            try (InputStream in = new FileInputStream(source);
+                 OutputStream out = new FileOutputStream(apk)) {
+                byte[] buffer = new byte[8192];
+                int count;
+                while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+            }
+            Uri uri = FileProvider.getUriForFile(
+                this, "in.jdps.school.fileprovider", apk
+            );
+            Intent send = new Intent(Intent.ACTION_SEND);
+            send.setType("application/vnd.android.package-archive");
+            send.putExtra(Intent.EXTRA_STREAM, uri);
+            send.putExtra(Intent.EXTRA_SUBJECT, "JDPS Staff App APK");
+            send.putExtra(Intent.EXTRA_TEXT, "Junior Delhi Public School – Staff App");
+            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(send, "Share JDPS Staff App"));
+        } catch (Exception e) {
+            toast("Could not share APK: " + e.getMessage());
+        }
     }
 
     private void sectionTitle(String s, String sub) {
@@ -240,46 +633,53 @@ currentPage = page;
     }
 
     private void homePage() {
-        LinearLayout hero = column();
-        hero.setPadding(dp(20), dp(20), dp(20), dp(20));
-        hero.setBackground(shape(DARK, 22));
-        TextView tag = text("GREAT PLACE TO GROW", 11, YELLOW, true);
-        hero.addView(tag);
-        TextView welcome = text("Welcome to\nJunior Delhi Public School", 27, Color.WHITE, true);
-        welcome.setPadding(0, dp(10), 0, dp(8));
-        hero.addView(welcome);
-        hero.addView(text("Jalalpur Road  •  Lalganj  •  Vaishali, Bihar", 12, Color.WHITE, false));
-        TextView established = text("ESTABLISHED 2024  |  CBSE  |  ENGLISH MEDIUM", 10, YELLOW, true);
-        established.setPadding(0, dp(16), 0, 0);
-        hero.addView(established);
-        body.addView(hero);
+        body.setPadding(dp(18), dp(22), dp(18), dp(26));
+        TextView welcome = text("Teacher Dashboard", 23, DARK, true);
+        body.addView(welcome);
+        TextView subtitle = text("Choose what you need to manage today.", 12, MUTED, false);
+        subtitle.setPadding(0, dp(5), 0, dp(18));
+        body.addView(subtitle);
 
-        sectionTitle("Quick actions", "Frequently used staff tools");
-        LinearLayout r1 = row();
-        tile(r1, "Admission", "Register a student", "＋", () -> showShell("admission"));
-        tile(r1, "Create Notice", "Hindi / English", "✎", () -> showShell("notice"));
-        body.addView(r1);
-        LinearLayout r2 = row();
-        tile(r2, "Parent Contacts", "Import & share", "☎", () -> showShell("parents"));
-        tile(r2, "Our Team", "Meet our staff", "★", () -> showShell("staff"));
-        body.addView(r2);
+        LinearLayout services = row();
+        dashboardTile(services, "📚", "Homework Review", "Review student submissions", () -> loadHomeworkSubmissions());
+        dashboardTile(services, "🗓️", "Schedule Online Class", "Create and manage class links", () -> showOnlineClasses());
+        body.addView(services);
 
-        sectionTitle("School information", "Junior Delhi Public School • Lalganj");
-        cardText("Established: 2024\nBoard: CBSE  •  Medium: English\nClasses: Play Group to Class 8\nAddress: Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar\nContact: 7033703370");
+        TextView note = text("Authorized teacher access", 10, MUTED, false);
+        note.setGravity(Gravity.CENTER);
+        note.setPadding(0, dp(22), 0, 0);
+        body.addView(note);
+    }
+
+    private void dashboardTile(LinearLayout parent, String glyph, String heading, String sub, Runnable action) {
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(14), dp(12), dp(14));
+        card.setBackground(outline(Color.WHITE, 20, Color.rgb(222, 234, 247)));
+        TextView icon = text(glyph, 29, DARK, true);
+        card.addView(icon);
+        TextView title = text(heading, 14, DARK, true);
+        title.setPadding(0, dp(8), 0, dp(3));
+        card.addView(title);
+        card.addView(text(sub, 10, MUTED, false));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(126), 1);
+        p.setMargins(dp(4), dp(5), dp(4), dp(5));
+        parent.addView(card, p);
+        card.setOnClickListener(v -> action.run());
     }
 
     private void tile(LinearLayout parent, String heading, String sub, String glyph, Runnable action) {
         LinearLayout c = column();
-        c.setPadding(dp(15), dp(14), dp(12), dp(14));
-        c.setBackground(outline(Color.WHITE, 18, Color.rgb(235, 240, 232)));
-        c.setElevation(dp(2));
+        c.setPadding(dp(17), dp(17), dp(15), dp(16));
+        c.setBackground(outline(Color.WHITE, 18, LINE));
+        c.setElevation(dp(1));
         TextView ic = text(glyph, 27, GREEN, true);
         c.addView(ic);
         TextView h = text(heading, 14, DARK, true);
         h.setPadding(0, dp(5), 0, dp(2));
         c.addView(h);
         c.addView(text(sub, 10, MUTED, false));
-        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(112), 1);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(132), 1);
         p.setMargins(dp(4), dp(5), dp(4), dp(5));
         parent.addView(c, p);
         c.setOnClickListener(v -> action.run());
@@ -287,8 +687,9 @@ currentPage = page;
 
     private void cardText(String s) {
         TextView t = text(s, 14, Color.rgb(54, 64, 56), false);
-        t.setPadding(dp(16), dp(15), dp(16), dp(15));
-        t.setBackground(outline(Color.WHITE, 16, Color.rgb(235, 240, 232)));
+        t.setPadding(dp(17), dp(16), dp(17), dp(16));
+        t.setBackground(outline(Color.WHITE, 18, LINE));
+        t.setLineSpacing(dp(3), 1.05f);
         body.addView(t);
     }
 
@@ -298,7 +699,7 @@ currentPage = page;
         e.setTextSize(14);
         e.setSingleLine(false);
         e.setPadding(dp(14), dp(9), dp(14), dp(9));
-        e.setBackground(outline(Color.WHITE, 13, Color.rgb(225, 233, 222)));
+        e.setBackground(outline(Color.WHITE, 14, LINE));
         LinearLayout.LayoutParams p = lp(-1, -2);
         p.bottomMargin = dp(10);
         body.addView(e, p);
@@ -308,37 +709,132 @@ currentPage = page;
     private String val(EditText e) { return e.getText().toString().trim(); }
 
     private void admissionPage() {
-        sectionTitle("New admission", "Complete the student and guardian details");
-        cardText("Records in this version are saved locally on this phone. Cloud sync is not enabled yet.");
+        sectionTitle("Student Registration", "Enter student and parent details");
         EditText name = field("Student full name *");
         EditText dob = field("Date of birth");
-        EditText cls = field("Applying for class");
+        dob.setFocusable(false);
+        dob.setClickable(true);
+        dob.setOnClickListener(v -> {
+            Calendar today = Calendar.getInstance();
+            new DatePickerDialog(this, (view, year, month, day) ->
+                dob.setText(String.format(Locale.getDefault(), "%02d-%02d-%04d", day, month + 1, year)),
+                today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH)).show();
+        });
+        TextView classLabel = text("Applying for class", 12, MUTED, true);
+        body.addView(classLabel);
+        Spinner cls = new Spinner(this);
+        String[] classOptions = {"Select class", "Play Group", "Nursery", "LKG", "UKG",
+            "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8"};
+        cls.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, classOptions));
+        body.addView(cls, lp(-1, 52));
         EditText father = field("Father's name");
         EditText mother = field("Mother's name");
         EditText mobile = field("Parent mobile number *");
         EditText address = field("Full address");
-        Button save = button("Save admission record");
-        LinearLayout.LayoutParams p = lp(-1, 52); p.topMargin = dp(4);
-        body.addView(save, p);
-        save.setOnClickListener(v -> {
-            if (name.length() == 0 || mobile.length() == 0) {
-                toast("Student name and parent mobile are required");
+        Button submit = button("Submit Registration");
+        body.addView(submit, lp(-1, 54));
+        submit.setOnClickListener(v -> {
+            if (name.length() == 0 || mobile.length() == 0 || cls.getSelectedItemPosition() == 0) {
+                toast("Enter student name, mobile number and select class");
                 return;
             }
+            JSONObject record = new JSONObject();
             try {
-                SharedPreferences pref = getSharedPreferences(PREF, 0);
-                JSONArray a = new JSONArray(pref.getString("registrations", "[]"));
-                JSONObject o = new JSONObject();
-                o.put("student", val(name)); o.put("dob", val(dob)); o.put("class", val(cls));
-                o.put("father", val(father)); o.put("mother", val(mother));
-                o.put("mobile", val(mobile)); o.put("address", val(address));
-                o.put("submitted", new Date().toString());
-                a.put(o);
-                pref.edit().putString("registrations", a.toString()).apply();
-                toast("Admission record saved on this phone");
-                showShell("admin");
-            } catch (Exception e) { toast("Could not save record"); }
+                record.put("action", "add");
+                record.put("key", SHEETS_API_KEY);
+                record.put("registrationId", "JDPS-" + System.currentTimeMillis());
+                record.put("student", val(name));
+                record.put("dob", val(dob));
+                record.put("class", cls.getSelectedItem().toString());
+                record.put("father", val(father));
+                record.put("mother", val(mother));
+                record.put("mobile", val(mobile));
+                record.put("address", val(address));
+            } catch (Exception ex) { toast("Could not prepare registration"); return; }
+            submit.setEnabled(false);
+            new Thread(() -> {
+                try {
+                    JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, record.toString()));
+                    if (!"success".equals(result.optString("status")))
+                        throw new Exception(result.optString("message", "Registration was not saved"));
+                    runOnUiThread(() -> {
+                        submit.setEnabled(true);
+                        toast("Student registration submitted successfully.");
+                        showRegistrationPayment(val(name), val(mobile));
+                    });
+                } catch (Exception ex) {
+                    runOnUiThread(() -> {
+                        submit.setEnabled(true);
+                        toast("Could not save registration: " + ex.getMessage());
+                    });
+                }
+            }).start();
         });
+    }
+
+    private void showRegistrationPayment(String studentName, String parentMobile) {
+        currentPage = "registrationPayment";
+        LinearLayout panel = column();
+        panel.setPadding(dp(20), dp(18), dp(20), dp(18));
+        panel.setBackgroundColor(BG);
+        Button topBack = button("← Back"); panel.addView(topBack, lp(110, 42));
+        topBack.setOnClickListener(v -> onBackPressed());
+        TextView title = text("Registration submitted!", 22, DARK, true);
+        panel.addView(title);
+        TextView sub = text("Proceed with the registration payment for " + studentName + ".", 14, MUTED, false);
+        sub.setPadding(0, dp(8), 0, dp(18)); panel.addView(sub);
+        Button proceed = button("Proceed with Payment");
+        panel.addView(proceed, lp(-1, 54));
+        Button later = button("Pay at School Office (Cash)");
+        LinearLayout.LayoutParams laterLp = lp(-1, 50); laterLp.topMargin = dp(10);
+        panel.addView(later, laterLp);
+        proceed.setOnClickListener(v -> showPaymentMethods(studentName, parentMobile));
+        later.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle("Cash payment")
+            .setMessage("Please pay at the school office. The payment slip will be issued only after the office verifies the cash payment and marks it as paid.")
+            .setPositiveButton("OK", (d,w) -> showPublicHome()).show());
+        setContentView(panel);
+    }
+
+    private void showPaymentMethods(String studentName, String parentMobile) {
+        pageHistory.push("registrationPayment");
+        currentPage = "paymentMethods";
+        String upiId = "7079091036@ybl";
+        String payee = "VIPUL KUMAR";
+        LinearLayout panel = column();
+        panel.setPadding(dp(20), dp(18), dp(20), dp(20));
+        panel.setBackgroundColor(BG);
+        Button topBack = button("← Back"); panel.addView(topBack, lp(110, 42));
+        topBack.setOnClickListener(v -> onBackPressed());
+        panel.addView(text("Choose Payment Method", 22, DARK, true));
+        panel.addView(text("Registration Fee: ₹500\\nPayee: " + payee + "\\nUPI ID: " + upiId + "\\nPayment number: 7079091036", 14, DARK, true));
+        panel.addView(text("Choose your preferred UPI app. The amount will be prefilled.", 12, MUTED, false));
+        String[] labels = {"🟢  Google Pay", "🔵  PhonePe", "🔷  Paytm"};
+        for (String label : labels) {
+            Button method = button(label);
+            LinearLayout.LayoutParams p = lp(-1, 54); p.topMargin = dp(12); panel.addView(method, p);
+            method.setOnClickListener(v -> {
+                Uri uri = Uri.parse("upi://pay").buildUpon()
+                    .appendQueryParameter("pa", upiId)
+                    .appendQueryParameter("pn", payee)
+                    .appendQueryParameter("tn", "JDPS registration - " + studentName + " - " + parentMobile)
+                    .appendQueryParameter("am", "500.00")
+                    .appendQueryParameter("cu", "INR").build();
+                Intent intent = new Intent(Intent.ACTION_VIEW, uri);
+                try { startActivity(Intent.createChooser(intent, "Pay registration fee with")); }
+                catch (Exception ex) { toast("No UPI payment app found on this phone."); }
+            });
+        }
+        Button cash = button("💵  Cash at School Office");
+        LinearLayout.LayoutParams cp = lp(-1, 52); cp.topMargin = dp(12); panel.addView(cash, cp);
+        cash.setOnClickListener(v -> new AlertDialog.Builder(this)
+            .setTitle("Cash payment")
+            .setMessage("Cash payment will be recorded only after school office verification. A payment slip is not generated until the admin marks it as paid.")
+            .setPositiveButton("OK", (d,w) -> showPublicHome()).show());
+        Button done = button("Back to Home");
+        LinearLayout.LayoutParams dp = lp(-1, 48); dp.topMargin = dp(14); panel.addView(done, dp);
+        done.setOnClickListener(v -> showPublicHome());
+        setContentView(panel);
     }
 
     private void noticePage() {
@@ -430,29 +926,6 @@ currentPage = page;
     private void staffPage() {
         sectionTitle("Our school team", "The people who make JDPS a great place to grow");
         cardText("Our teachers and staff work together to support every student's learning and development.");
-        ImageView photo = new ImageView(this);
-        int id = getResources().getIdentifier("staff_team", "drawable", getPackageName());
-        if (id != 0) {
-            photo.setImageResource(id);
-        } else {
-            photo.setImageDrawable(null);
-            photo.setBackground(shape(Color.rgb(225, 235, 222), 18));
-            TextView fallback = text("JDPS  •  OUR STAFF", 18, DARK, true);
-            fallback.setGravity(Gravity.CENTER);
-            body.addView(fallback, lp(-1, 180));
-        }
-        if (id != 0) {
-            photo.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            photo.setBackground(shape(Color.WHITE, 18));
-            photo.setClipToOutline(true);
-            LinearLayout.LayoutParams pp = lp(-1, 250);
-            pp.topMargin = dp(14); pp.bottomMargin = dp(10);
-            body.addView(photo, pp);
-        }
-        TextView caption = text("JDPS  •  OUR STAFF", 15, DARK, true);
-        caption.setGravity(Gravity.CENTER);
-        caption.setPadding(0, dp(6), 0, dp(12));
-        body.addView(caption);
     }
 
     private void parentsPage() {
@@ -483,6 +956,15 @@ currentPage = page;
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == HOMEWORK_PICKER_REQUEST && res == RESULT_OK && data != null) {
+            pendingHomeworkUris.clear();
+            if (data.getClipData() != null) {
+                android.content.ClipData clip = data.getClipData();
+                for (int i = 0; i < clip.getItemCount() && i < 8; i++) pendingHomeworkUris.add(clip.getItemAt(i).getUri());
+                if (clip.getItemCount() > 8) toast("Only the first 8 photos will be uploaded");
+            } else if (data.getData() != null) pendingHomeworkUris.add(data.getData());
+            toast(pendingHomeworkUris.size() + " photo(s) selected. Tap Submit Homework.");
+        }
         if (req == 42 && res == RESULT_OK && data != null) {
             try {
                 InputStream in = getContentResolver().openInputStream(data.getData());
@@ -505,47 +987,287 @@ currentPage = page;
         }
     }
 
+    private static final String[] ONLINE_CLASS_NAMES = {
+        "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4",
+        "Class 5", "Class 6", "Class 7", "Class 8"
+    };
+
+    private void showOnlineClasses() {
+        LinearLayout page = column();
+        page.setBackgroundColor(BG);
+        page.setPadding(dp(18), dp(22), dp(18), dp(24));
+        if (!"online".equals(currentPage)) pageHistory.push(currentPage);
+        currentPage = "online";
+        Button backTop = button("← Back");
+        page.addView(backTop, lp(110, 42));
+        backTop.setOnClickListener(v -> onBackPressed());
+        TextView heading = text("JDPS Online Classes", 23, DARK, true);
+        page.addView(heading);
+        TextView sub = text("Select your class to join its live lesson.", 13, MUTED, false);
+        sub.setPadding(0, dp(5), 0, dp(16));
+        page.addView(sub);
+
+        LinearLayout list = column();
+        LinearLayout.LayoutParams listLp = lp(-1, -2);
+        listLp.topMargin = dp(16);
+        page.addView(list, listLp);
+        Button back = button("← Back");
+        LinearLayout.LayoutParams backLp = lp(110, 42);
+        page.addView(back, backLp);
+        back.setOnClickListener(v -> {
+            if (staffSession) showShell("home");
+            else showPublicHome();
+        });
+        setContentView(page);
+        loadOnlineClassLinks(list);
+    }
+
+    private void loadOnlineClassLinks(LinearLayout list) {
+        list.removeAllViews();
+        TextView loading = text("Loading scheduled classes...", 13, MUTED, false);
+        list.addView(loading);
+        new Thread(() -> {
+            try {
+                String url = staffAuthQuery("listMeetings");
+                JSONObject result = new JSONObject(httpRequest(url, null));
+                if (!"success".equals(result.optString("status")))
+                    throw new Exception(result.optString("message", "Could not load classes"));
+                JSONArray meetings = result.optJSONArray("meetings");
+                if (meetings == null) meetings = new JSONArray();
+                JSONArray rows = meetings;
+                runOnUiThread(() -> renderOnlineClassLinks(list, rows));
+            } catch (Exception ex) {
+                runOnUiThread(() -> {
+                    list.removeAllViews();
+                    list.addView(text("Online class schedule is temporarily unavailable. Please try again later.", 12, MUTED, false));
+                });
+            }
+        }).start();
+    }
+
+    private void renderOnlineClassLinks(LinearLayout list, JSONArray meetings) {
+        list.removeAllViews();
+        TextView choose = text("Choose your class", 17, DARK, true);
+        choose.setPadding(0, dp(4), 0, dp(10));
+        list.addView(choose);
+        for (int i = 0; i < ONLINE_CLASS_NAMES.length; i += 2) {
+            LinearLayout row = row();
+            addClassIconTile(row, ONLINE_CLASS_NAMES[i], meetings);
+            if (i + 1 < ONLINE_CLASS_NAMES.length) addClassIconTile(row, ONLINE_CLASS_NAMES[i + 1], meetings);
+            list.addView(row);
+        }
+    }
+
+    private void addClassIconTile(LinearLayout parent, String className, JSONArray meetings) {
+        String glyph = className.equals("LKG") ? "🧸" :
+            className.equals("UKG") ? "🎨" :
+            className.equals("Class 1") ? "📘" :
+            className.equals("Class 2") ? "📗" :
+            className.equals("Class 3") ? "📙" :
+            className.equals("Class 4") ? "🧮" :
+            className.equals("Class 5") ? "🔬" :
+            className.equals("Class 6") ? "🌍" :
+            className.equals("Class 7") ? "📚" : "🎓";
+        int count = 0;
+        for (int i = 0; i < meetings.length(); i++) {
+            JSONObject m = meetings.optJSONObject(i);
+            if (m != null && className.equalsIgnoreCase(m.optString("className")) &&
+                m.optString("meetingUrl").startsWith("https://meet.google.com/")) count++;
+        }
+        LinearLayout tile = column();
+        tile.setGravity(Gravity.CENTER);
+        tile.setPadding(dp(8), dp(13), dp(8), dp(12));
+        tile.setBackground(outline(Color.WHITE, 20, Color.rgb(222, 234, 247)));
+        TextView icon = text(glyph, 34, DARK, true);
+        icon.setGravity(Gravity.CENTER);
+        tile.addView(icon);
+        TextView title = text(className, 14, DARK, true);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(7), 0, dp(3));
+        tile.addView(title);
+        TextView badge = text(count == 0 ? "No class yet" : count + " class(es)", 10, MUTED, false);
+        badge.setGravity(Gravity.CENTER);
+        tile.addView(badge);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(116), 1);
+        p.setMargins(dp(4), dp(4), dp(4), dp(4));
+        parent.addView(tile, p);
+        tile.setOnClickListener(v -> showClassMeetings(className, meetings));
+    }
+
+    private void showClassMeetings(String className, JSONArray meetings) {
+        LinearLayout page = column();
+        page.setBackgroundColor(BG);
+        page.setPadding(dp(18), dp(22), dp(18), dp(24));
+        TextView heading = text(className + " Online Classes", 22, DARK, true);
+        page.addView(heading);
+        TextView sub = text("Scheduled subjects and Google Meet links", 12, MUTED, false);
+        sub.setPadding(0, dp(5), 0, dp(14));
+        page.addView(sub);
+        int count = 0;
+        for (int i = 0; i < meetings.length(); i++) {
+            JSONObject m = meetings.optJSONObject(i);
+            if (m == null || !className.equalsIgnoreCase(m.optString("className"))) continue;
+            String meetUrl = m.optString("meetingUrl");
+            if (!meetUrl.startsWith("https://meet.google.com/")) continue;
+            count++;
+            LinearLayout card = column();
+            card.setPadding(dp(14), dp(13), dp(14), dp(13));
+            card.setBackground(outline(Color.WHITE, 16, LINE));
+            LinearLayout.LayoutParams cp = lp(-1, -2);
+            cp.bottomMargin = dp(9);
+            page.addView(card, cp);
+            card.addView(text(m.optString("subject", "Online Class"), 16, DARK, true));
+            card.addView(text(m.optString("date", "") + " • " + m.optString("time", ""), 12, MUTED, false));
+            Button join = button("Join Google Meet");
+            LinearLayout.LayoutParams jp = lp(-1, 42);
+            jp.topMargin = dp(9);
+            card.addView(join, jp);
+            join.setOnClickListener(v -> {
+                try { startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(meetUrl))); }
+                catch (Exception e) { toast("Could not open Google Meet"); }
+            });
+        }
+        if (count == 0) page.addView(text("Abhi is class ke liye koi online class schedule nahi hai.", 13, MUTED, false));
+        Button back = button("Back to Classes");
+        LinearLayout.LayoutParams bp = lp(-1, 46);
+        bp.topMargin = dp(12);
+        page.addView(back, bp);
+        back.setOnClickListener(v -> showOnlineClasses());
+        setContentView(page);
+    }
+
+    private void requestMeetingAdminAccess() {
+        EditText password = new EditText(this);
+        password.setSingleLine(true);
+        password.setHint("Teacher or Admin password");
+        password.setInputType(129);
+        new AlertDialog.Builder(this).setTitle("Staff access")
+            .setMessage("Teachers and Admins can schedule Google Meet classes.")
+            .setView(password)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Continue", (d, w) -> {
+                String entered = password.getText().toString();
+                if (!"ALOK29".equals(entered) && !"ADMIN29".equals(entered)) {
+                    toast("Incorrect staff password");
+                    return;
+                }
+                hideKeyboard(password);
+                showAddMeetingLinks();
+            }).show();
+    }
+
+    private void showAddMeetingLinks() {
+        LinearLayout form = column();
+        form.setPadding(dp(8), dp(4), dp(8), dp(4));
+        Spinner cls = new Spinner(this);
+        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
+            android.R.layout.simple_spinner_item, ONLINE_CLASS_NAMES);
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        cls.setAdapter(adapter);
+        form.addView(text("Class", 12, MUTED, true));
+        form.addView(cls, lp(-1, 48));
+
+        EditText subject = new EditText(this);
+        subject.setHint("Subject (e.g. Mathematics)");
+        form.addView(subject, lp(-1, 50));
+
+        EditText date = new EditText(this);
+        date.setHint("Select class date");
+        date.setFocusable(false);
+        date.setClickable(true);
+        date.setOnClickListener(v -> {
+            Calendar now = Calendar.getInstance();
+            new DatePickerDialog(this, (view, year, month, day) ->
+                date.setText(String.format(Locale.getDefault(), "%04d-%02d-%02d", year, month + 1, day)),
+                now.get(Calendar.YEAR), now.get(Calendar.MONTH), now.get(Calendar.DAY_OF_MONTH)).show();
+        });
+        form.addView(date, lp(-1, 50));
+
+        EditText time = new EditText(this);
+        time.setHint("Select class time");
+        time.setFocusable(false);
+        time.setClickable(true);
+        time.setOnClickListener(v -> {
+            Calendar now = Calendar.getInstance();
+            new TimePickerDialog(this, (view, hour, minute) ->
+                time.setText(String.format(Locale.getDefault(), "%02d:%02d", hour, minute)),
+                now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), false).show();
+        });
+        form.addView(time, lp(-1, 50));
+
+        EditText link = new EditText(this);
+        link.setHint("Google Meet link (https://meet.google.com/...)");
+        link.setTextSize(14);
+        link.setSingleLine(true);
+        link.setInputType(URI_INPUT_TYPE);
+        form.addView(link, lp(-1, 54));
+
+        new AlertDialog.Builder(this).setTitle("Schedule Online Class")
+            .setView(form)
+            .setNegativeButton("Cancel", null)
+            .setPositiveButton("Save Class", (d, w) -> {
+                String meetingUrl = link.getText().toString().trim();
+                String subjectText = subject.getText().toString().trim();
+                String dateText = date.getText().toString().trim();
+                String timeText = time.getText().toString().trim();
+                if (subjectText.isEmpty() || dateText.isEmpty() || timeText.isEmpty()) {
+                    toast("Enter subject, date and time");
+                    return;
+                }
+                if (!meetingUrl.matches("https://meet\\.google\\.com/.*")) {
+                    toast("Please paste a valid Google Meet link");
+                    return;
+                }
+                saveOnlineMeeting(cls.getSelectedItem().toString(), subjectText, dateText, timeText, meetingUrl);
+            }).show();
+    }
+
+    private static final int URI_INPUT_TYPE = 17;
+
+    private void saveOnlineMeeting(String className, String subject, String date, String time, String meetingUrl) {
+        new Thread(() -> {
+            try {
+                JSONObject data = new JSONObject();
+                data.put("action", "saveMeeting");
+                data.put("key", SHEETS_API_KEY);
+                data.put("role", getSharedPreferences(PREF, 0).getString("staff_role", "teacher"));
+                data.put("staffPassword", getSharedPreferences(PREF, 0).getString("staff_password", ""));
+                data.put("className", className);
+                data.put("subject", subject);
+                data.put("date", date);
+                data.put("time", time);
+                data.put("meetingUrl", meetingUrl);
+                JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, data.toString()));
+                if (!"success".equals(result.optString("status")))
+                    throw new Exception(result.optString("message", "Save failed"));
+                runOnUiThread(() -> {
+                    toast("Online class scheduled for " + className);
+                    showOnlineClasses();
+                });
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Class could not be saved. The Apps Script backend needs the saveMeeting/listMeetings actions."));
+            }
+        }).start();
+    }
+
     private void adminPage() {
-        sectionTitle("Admin dashboard", "Staff-only school management");
-        SharedPreferences pref = getSharedPreferences(PREF, 0);
-        JSONArray a;
-        try { a = new JSONArray(pref.getString("registrations", "[]")); }
-        catch (Exception e) { a = new JSONArray(); }
-
-        LinearLayout stat = row();
-        statCard(stat, "ADMISSIONS", String.valueOf(a.length()));
-        JSONArray contacts;
-        try { contacts = new JSONArray(pref.getString("parent_numbers", "[]")); }
-        catch (Exception e) { contacts = new JSONArray(); }
-        statCard(stat, "PARENT CONTACTS", String.valueOf(contacts.length()));
-        body.addView(stat);
-
-        Button records = button("View admission records");
-        LinearLayout.LayoutParams p = lp(-1, 50); p.topMargin = dp(12);
-        body.addView(records, p);
+        sectionTitle("Student Records", "View submitted registration details");
+        Button records = button("Refresh registered students");
+        body.addView(records, lp(-1, 50));
         records.setOnClickListener(v -> showRecords());
-
-        Button school = button("School profile");
-        p = lp(-1, 50); p.topMargin = dp(10);
-        body.addView(school, p);
-        school.setOnClickListener(v -> new AlertDialog.Builder(this)
-            .setTitle("Junior Delhi Public School")
-            .setMessage("Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\nPhone: 7033703370\nDirector: Upendra Kumar\nManaging Director: Mr. Vipul Kumar")
-            .setPositiveButton("OK", null).show());
-
+        Button homework = button("View submitted homework");
+        LinearLayout.LayoutParams hwLp = lp(-1, 50); hwLp.topMargin = dp(10); body.addView(homework, hwLp);
+        homework.setOnClickListener(v -> loadHomeworkSubmissions());
         Button logout = button("Logout");
-        p = lp(-1, 50); p.topMargin = dp(10);
-        body.addView(logout, p);
-        logout.setOnClickListener(v -> showLogin());
-
-        sectionTitle("Cloud connectivity", null);
-        cardText("Google Sheets sync is not configured yet. A secure Apps Script endpoint or backend is required before registration and contact data can sync online.");
+        LinearLayout.LayoutParams lp = lp(-1, 48); lp.topMargin = dp(10);
+        body.addView(logout, lp);
+        logout.setOnClickListener(v -> showPublicHome());
     }
 
     private void statCard(LinearLayout parent, String label, String value) {
         LinearLayout c = column();
         c.setPadding(dp(12), dp(14), dp(12), dp(14));
-        c.setBackground(outline(Color.WHITE, 16, Color.rgb(235, 240, 232)));
+        c.setBackground(outline(Color.WHITE, 16, LINE));
         TextView v = text(value, 25, GREEN, true);
         c.addView(v);
         TextView l = text(label, 9, MUTED, true);
@@ -556,30 +1278,177 @@ currentPage = page;
         parent.addView(c, p);
     }
 
-    private void showRecords() {
-        JSONArray a;
-        try { a = new JSONArray(getSharedPreferences(PREF, 0).getString("registrations", "[]")); }
-        catch (Exception e) { a = new JSONArray(); }
-        StringBuilder s = new StringBuilder();
-        for (int i = 0; i < a.length(); i++) {
-            JSONObject o = a.optJSONObject(i);
-            if (o != null) s.append(i + 1).append(". ").append(o.optString("student"))
-                .append(" • ").append(o.optString("class"))
-                .append("\nParent: ").append(o.optString("mobile")).append("\n\n");
+    private String staffAuthQuery(String action) throws Exception {
+        String role = getSharedPreferences(PREF, 0).getString("staff_role", "teacher");
+        String password = getSharedPreferences(PREF, 0).getString("staff_password", "");
+        return SHEETS_API_URL + "?action=" + URLEncoder.encode(action, "UTF-8") +
+            "&key=" + URLEncoder.encode(SHEETS_API_KEY, "UTF-8") +
+            "&role=" + URLEncoder.encode(role, "UTF-8") +
+            "&staffPassword=" + URLEncoder.encode(password, "UTF-8");
+    }
+
+    private void loadHomeworkSubmissions() {
+        toast("Loading homework submissions...");
+        new Thread(() -> {
+            try {
+                JSONObject result = new JSONObject(httpRequest(staffAuthQuery("listHomework"), null));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
+                JSONArray rows = result.optJSONArray("submissions");
+                if (rows == null) rows = new JSONArray();
+                final JSONArray finalRows = rows;
+                runOnUiThread(() -> displayHomeworkSubmissions(finalRows));
+            } catch (Exception e) { runOnUiThread(() -> toast("Homework error: " + e.getMessage())); }
+        }).start();
+    }
+
+    private void displayHomeworkSubmissions(JSONArray rows) {
+        body.removeAllViews();
+        sectionTitle("Submitted Homework", rows.length() + " submissions");
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject item = rows.optJSONObject(i); if (item == null) continue;
+            LinearLayout card = column(); card.setPadding(dp(14), dp(12), dp(14), dp(12));
+            card.setBackground(outline(Color.WHITE, 16, LINE));
+            LinearLayout.LayoutParams cp = lp(-1, -2); cp.bottomMargin = dp(9); body.addView(card, cp);
+            card.addView(text("Roll No. " + item.optString("rollNumber", "—") + " • " + item.optString("student") + " • " + item.optString("className"), 15, DARK, true));
+            card.addView(text(item.optString("subject") + " • " + item.optString("homeworkDate"), 12, MUTED, false));
+            JSONArray ids = new JSONArray();
+            Object rawFileIds = item.opt("fileIds");
+            if (rawFileIds instanceof JSONArray) {
+                JSONArray returnedIds = (JSONArray) rawFileIds;
+                for (int k = 0; k < returnedIds.length(); k++) {
+                    String id = returnedIds.optString(k, "").trim();
+                    if (!id.isEmpty()) ids.put(id);
+                }
+            } else if (rawFileIds != null) {
+                String[] returnedIds = String.valueOf(rawFileIds).split(",");
+                for (String id : returnedIds) {
+                    id = id.trim();
+                    if (!id.isEmpty()) ids.put(id);
+                }
+            }
+            card.addView(text(ids.length() + " photo(s)", 11, MUTED, false));
+            for (int j = 0; j < ids.length(); j++) {
+                final String fileId = ids.optString(j);
+                Button view = button("View Photo " + (j + 1));
+                LinearLayout.LayoutParams vp = lp(-1, 40); vp.topMargin = dp(5); card.addView(view, vp);
+                view.setOnClickListener(v -> viewPrivateHomeworkPhoto(fileId));
+            }
         }
-        new AlertDialog.Builder(this).setTitle("Admission records")
-            .setMessage(s.length() == 0 ? "No records yet" : s.toString())
-            .setPositiveButton("Close", null).show();
+    }
+
+    private void viewPrivateHomeworkPhoto(String fileId) {
+        new Thread(() -> {
+            try {
+                String url = staffAuthQuery("getHomeworkFile") + "&fileId=" + URLEncoder.encode(fileId, "UTF-8");
+                JSONObject result = new JSONObject(httpRequest(url, null));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
+                byte[] bytes = android.util.Base64.decode(result.getString("base64"), android.util.Base64.DEFAULT);
+                Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                runOnUiThread(() -> {
+                    if (bitmap == null) { toast("Could not display photo"); return; }
+                    ImageView image = new ImageView(this); image.setImageBitmap(bitmap);
+                    image.setAdjustViewBounds(true); image.setMaxHeight(dp(560));
+                    new AlertDialog.Builder(this).setTitle(result.optString("fileName", "Homework Photo"))
+                        .setView(image).setPositiveButton("Close", null).show();
+                });
+            } catch (Exception e) { runOnUiThread(() -> toast("Photo error: " + e.getMessage())); }
+        }).start();
+    }
+
+    private void showRecords() {
+        toast("Loading registered students...");
+        new Thread(() -> {
+            try {
+                String url = SHEETS_API_URL + "?action=list&key=" + URLEncoder.encode(SHEETS_API_KEY, "UTF-8");
+                JSONObject result = new JSONObject(httpRequest(url, null));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
+                JSONArray records = result.optJSONArray("records");
+                if (records == null) records = new JSONArray();
+                JSONArray finalRecords = records;
+                runOnUiThread(() -> displayCloudRecords(finalRecords));
+            } catch (Exception ex) { runOnUiThread(() -> toast("Records error: " + ex.getMessage())); }
+        }).start();
+    }
+
+    private void displayCloudRecords(JSONArray records) {
+        body.removeAllViews();
+        sectionTitle("Registered Students", records.length() + " total records");
+        for (int i = 0; i < records.length(); i++) {
+            JSONObject o = records.optJSONObject(i);
+            if (o == null) continue;
+            LinearLayout card = column();
+            card.setPadding(dp(15), dp(14), dp(15), dp(14));
+            card.setBackground(outline(Color.WHITE, 17, LINE));
+            LinearLayout.LayoutParams cardLp = lp(-1, -2); cardLp.bottomMargin = dp(10);
+            body.addView(card, cardLp);
+            card.addView(text(o.optString("student", "Student"), 16, DARK, true));
+            card.addView(text(o.optString("class") + " • DOB: " + o.optString("dob"), 12, MUTED, false));
+            card.addView(text("Father: " + o.optString("father") + "\\nMother: " + o.optString("mother"), 12, DARK, false));
+            card.addView(text("Mobile: " + o.optString("mobile") + "\\nAddress: " + o.optString("address"), 12, MUTED, false));
+            card.addView(text("Registration ID: " + o.optString("registrationId"), 10, MUTED, false));
+        }
+    }
+
+    private String httpRequest(String address, String postBody) throws Exception {
+        HttpURLConnection connection = (HttpURLConnection) new URL(address).openConnection();
+        connection.setConnectTimeout(20000);
+        connection.setReadTimeout(25000);
+        // Apps Script ContentService redirects its response to googleusercontent.
+        // Do not let HttpURLConnection silently turn a POST into a GET.
+        connection.setInstanceFollowRedirects(false);
+        connection.setRequestProperty("Accept", "application/json");
+        if (postBody != null) {
+            connection.setRequestMethod("POST");
+            connection.setDoOutput(true);
+            connection.setRequestProperty("Content-Type", "application/json; charset=UTF-8");
+            byte[] bytes = postBody.getBytes(StandardCharsets.UTF_8);
+            try (OutputStream os = connection.getOutputStream()) { os.write(bytes); }
+        } else {
+            connection.setRequestMethod("GET");
+        }
+
+        int status = connection.getResponseCode();
+        String redirect = connection.getHeaderField("Location");
+        if (status >= 300 && status < 400 && redirect != null) {
+            connection.disconnect();
+            // The POST has already reached Apps Script; fetch its redirected response.
+            connection = (HttpURLConnection) new URL(redirect).openConnection();
+            connection.setConnectTimeout(20000);
+            connection.setReadTimeout(25000);
+            connection.setInstanceFollowRedirects(true);
+            connection.setRequestProperty("Accept", "application/json");
+            status = connection.getResponseCode();
+        }
+
+        InputStream stream = (status >= 200 && status < 300)
+            ? connection.getInputStream() : connection.getErrorStream();
+        if (stream == null) {
+            connection.disconnect();
+            throw new IOException("Apps Script HTTP " + status);
+        }
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
+        byte[] buffer = new byte[4096];
+        try (InputStream in = stream) {
+            int count;
+            while ((count = in.read(buffer)) != -1) output.write(buffer, 0, count);
+        }
+        connection.disconnect();
+        String response = output.toString("UTF-8").trim();
+        if (response.startsWith("<") || response.toLowerCase(Locale.ROOT).contains("<!doctype html")) {
+            throw new IOException("Apps Script returned a web page, not JSON. Deploy the Apps Script with both doGet and doPost, then update the Web App deployment.");
+        }
+        if (status < 200 || status >= 300) throw new IOException("Apps Script HTTP " + status + ": " + response);
+        return response;
     }
 
     private Button button(String label) {
         Button b = new Button(this);
         b.setText(label);
-        b.setTextColor(DARK);
+        b.setTextColor(Color.WHITE);
         b.setTextSize(14);
         b.setAllCaps(false);
         b.setTypeface(null, 1);
-        b.setBackground(shape(YELLOW, 15));
+        b.setBackground(shape(GREEN, 14));
         b.setPadding(dp(12), 0, dp(12), 0);
         return b;
     }
@@ -590,15 +1459,24 @@ currentPage = page;
 
 @Override
 public void onBackPressed() {
-    if (!pageHistory.isEmpty()) {
+    if ("studentHomework".equals(currentPage)) {
+        showPublicHome();
+    } else if (!pageHistory.isEmpty()) {
         String previousPage = pageHistory.pop();
         navigatingBack = true;
         showShell(previousPage);
         navigatingBack = false;
-    } else if (!"home".equals(currentPage)) {
+    } else if ("registrationPayment".equals(currentPage) || "paymentMethods".equals(currentPage)) {
+        showPublicHome();
+    } else if (!"home".equals(currentPage) && !"public".equals(currentPage)) {
         navigatingBack = true;
         showShell("home");
         navigatingBack = false;
+    } else if ("public".equals(currentPage)) {
+        new AlertDialog.Builder(this).setTitle("Exit JDPS?")
+            .setMessage("Do you want to close the app?")
+            .setNegativeButton("Stay", null)
+            .setPositiveButton("Exit", (dialog, which) -> finish()).show();
     } else {
         new AlertDialog.Builder(this)
             .setTitle("Exit JDPS Staff App?")
