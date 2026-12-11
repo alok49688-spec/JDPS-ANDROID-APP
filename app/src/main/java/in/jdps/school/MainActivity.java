@@ -46,8 +46,49 @@ private boolean navigatingBack = false;
         if (Build.VERSION.SDK_INT >= 21) {
             getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
         }
-        showPublicHome();
+        showSplashScreen();
     }
+
+    private void showSplashScreen() {
+        LinearLayout splash = column();
+        splash.setGravity(Gravity.CENTER);
+        splash.setPadding(dp(22), dp(24), dp(22), dp(24));
+        splash.setBackgroundColor(Color.rgb(18, 52, 91));
+        ImageView campus = new ImageView(this);
+        try (InputStream in = getAssets().open("jdps_campus.jpg")) {
+            Bitmap bitmap = BitmapFactory.decodeStream(in);
+            campus.setImageBitmap(bitmap);
+        } catch (Exception ignored) {}
+        campus.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        campus.setBackground(shape(Color.WHITE, 22));
+        campus.setClipToOutline(true);
+        splash.addView(campus, lp(-1, 0));
+        LinearLayout.LayoutParams campusLp = (LinearLayout.LayoutParams) campus.getLayoutParams();
+        campusLp.height = 0; campusLp.weight = 1; campus.setLayoutParams(campusLp);
+        TextView title = text("WELCOME TO JDPS", 27, Color.WHITE, true);
+        title.setGravity(Gravity.CENTER);
+        title.setPadding(0, dp(22), 0, dp(8));
+        splash.addView(title);
+        TextView school = text("Junior Delhi Public School • Lalganj", 13, Color.rgb(225,238,255), true);
+        school.setGravity(Gravity.CENTER);
+        splash.addView(school);
+        setContentView(splash);
+        if (Build.VERSION.SDK_INT >= 21) {
+            campus.setAlpha(0f); title.setAlpha(0f); school.setAlpha(0f);
+            campus.animate().alpha(1f).setDuration(550).start();
+            title.animate().alpha(1f).setDuration(650).setStartDelay(250).start();
+            school.animate().alpha(1f).setDuration(650).setStartDelay(350).start();
+        }
+        try {
+            android.speech.tts.TextToSpeech tts = new android.speech.tts.TextToSpeech(this, status -> {
+                if (status == android.speech.tts.TextToSpeech.SUCCESS) {
+                    ttsHolder = null;
+                }
+            });
+        } catch (Exception ignored) {}
+        new Handler().postDelayed(() -> showPublicHome(), 2100);
+    }
+    private android.speech.tts.TextToSpeech ttsHolder;
 
     private void showPublicHome() {
         LinearLayout page = column();
@@ -75,16 +116,23 @@ private boolean navigatingBack = false;
         page.addView(top);
 
         LinearLayout hero = column();
-        hero.setGravity(Gravity.CENTER_VERTICAL);
-        hero.setPadding(dp(20), dp(24), dp(20), dp(24));
+        hero.setGravity(Gravity.CENTER);
+        hero.setPadding(dp(12), dp(12), dp(12), dp(12));
         hero.setBackground(shape(Color.WHITE, 24));
-        TextView welcome = text("Welcome to JDPS! 🌈", 25, Color.rgb(35, 75, 125), true);
+        ImageView campus = new ImageView(this);
+        try (InputStream in = getAssets().open("jdps_campus.jpg")) {
+            campus.setImageBitmap(BitmapFactory.decodeStream(in));
+        } catch (Exception ignored) {}
+        campus.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        campus.setBackground(shape(Color.rgb(230,239,250), 18));
+        campus.setClipToOutline(true);
+        hero.addView(campus, lp(-1, 174));
+        TextView welcome = text("Welcome to JDPS!", 23, Color.rgb(35, 75, 125), true);
+        welcome.setPadding(0, dp(12), 0, dp(2));
         hero.addView(welcome);
-        TextView sub = text("Learn • Play • Grow • Shine", 13, MUTED, true);
-        sub.setPadding(0, dp(8), 0, 0);
-        hero.addView(sub);
+        hero.addView(text("Learn • Play • Grow • Shine", 12, MUTED, true));
         LinearLayout.LayoutParams hp = lp(-1, -2);
-        hp.topMargin = dp(18);
+        hp.topMargin = dp(14);
         page.addView(hero, hp);
 
         TextView prompt = text("What would you like to do today?", 17, DARK, true);
@@ -109,10 +157,14 @@ private boolean navigatingBack = false;
         LinearLayout developer = row();
         developer.setGravity(Gravity.CENTER);
         TextView developerLabel = text("Developer", 9, MUTED, false);
-        TextView developerName = text("A.K. Shukla", 9, DARK, true);
+        TextView developerName = text("A.K. SHUKLA", 10, Color.rgb(28,65,112), true);
+        TextView akBadge = text("AK", 12, Color.WHITE, true);
+        akBadge.setGravity(Gravity.CENTER);
+        akBadge.setBackground(shape(Color.rgb(28,65,112), 30));
+        LinearLayout.LayoutParams akp = lp(34,34); akp.rightMargin = dp(7);
         developer.addView(developerLabel);
-        TextView separator = text("  •  ", 9, MUTED, false);
-        developer.addView(separator);
+        developer.addView(text("  •  ", 9, MUTED, false));
+        developer.addView(akBadge, akp);
         developer.addView(developerName);
         LinearLayout.LayoutParams developerLp = lp(-1, -2);
         developerLp.topMargin = dp(2);
@@ -877,10 +929,6 @@ private boolean navigatingBack = false;
         TextView sub = text("Select your class to join its live lesson.", 13, MUTED, false);
         sub.setPadding(0, dp(5), 0, dp(16));
         page.addView(sub);
-
-        Button teacher = button("Teacher: Add / Update Meeting Link");
-        page.addView(teacher, lp(-1, 50));
-        teacher.setOnClickListener(v -> requestMeetingAdminAccess());
 
         LinearLayout list = column();
         LinearLayout.LayoutParams listLp = lp(-1, -2);
