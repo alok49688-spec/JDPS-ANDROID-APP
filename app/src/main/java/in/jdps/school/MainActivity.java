@@ -81,7 +81,7 @@ private boolean navigatingBack = false;
         page.addView(first);
         LinearLayout second = row();
         publicTile(second, "📸", "Submit Homework", "Send your notebook pages", () -> studentHomeworkPage());
-        publicTile(second, "📝", "Student Registration", "Register and pay ₹500", () -> showShell("admission"));
+        publicTile(second, "📝", "Student Registration", "Register a new student", () -> showShell("admission"));
         page.addView(second);
         TextView footer = text("A happy place for every young learner 💙", 12, MUTED, false);
         footer.setGravity(Gravity.CENTER); footer.setPadding(0, dp(22), 0, 0); page.addView(footer);
@@ -959,73 +959,6 @@ private boolean navigatingBack = false;
             card.addView(text("Mobile: " + o.optString("mobile") + "\\nAddress: " + o.optString("address"), 12, MUTED, false));
             card.addView(text("Registration ID: " + o.optString("registrationId"), 10, MUTED, false));
         }
-    }
-
-    private void markRecordPaid(String registrationId, String mode) {
-        new AlertDialog.Builder(this).setTitle("Confirm payment")
-            .setMessage("Confirm that ₹500 has actually been received by " + mode + "?")
-            .setNegativeButton("Cancel", null)
-            .setPositiveButton("Confirm PAID", (d, w) -> {
-                JSONObject data = new JSONObject();
-                try {
-                    data.put("action", "updatePayment");
-                    data.put("key", SHEETS_API_KEY);
-                    data.put("registrationId", registrationId);
-                    data.put("paymentStatus", "PAID");
-                    data.put("paymentMode", mode);
-                    data.put("amount", 500);
-                } catch (Exception ignored) {}
-                new Thread(() -> {
-                    try {
-                        JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, data.toString()));
-                        if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Update failed"));
-                        runOnUiThread(() -> {
-                            toast("Payment marked PAID. Receipt is ready.");
-                            showRecords();
-                        });
-                    } catch (Exception ex) {
-                        runOnUiThread(() -> toast("Could not update payment: " + ex.getMessage() + ". Apps Script updatePayment action must be enabled."));
-                    }
-                }).start();
-            }).show();
-    }
-
-    private void shareReceipt(JSONObject rec) {
-        final int width = 1000;
-        final int height = 1500;
-        Bitmap bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888);
-        Canvas canvas = new Canvas(bmp);
-        canvas.drawColor(Color.rgb(247, 248, 252));
-
-        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
-        Paint line = new Paint(Paint.ANTI_ALIAS_FLAG);
-        line.setColor(Color.rgb(225, 229, 238));
-        line.setStrokeWidth(2);
-
-        // Main invoice sheet
-        p.setColor(Colo    private void postAdmission(JSONObject record, Button saveButton, String registrationId) {
-        new Thread(() -> {
-            try {
-                JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, record.toString()));
-                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Admission was not saved"));
-                runOnUiThread(() -> {
-                    saveButton.setEnabled(true);
-                    String mode = record.optString("paymentMode", "");
-                    toast("Registration submitted. Payment status: PENDING.");
-                    if ("GOOGLE_PAY".equals(mode) || "PHONEPE".equals(mode) || "PAYTM".equals(mode)) {
-                        launchUpiPayment(registrationId, mode);
-                    } else {
-                        toast("Cash selected. Please pay ₹500 at school. Admin will verify and mark PAID.");
-                    }
-                    showShell("admission");
-                });
-            } catch (Exception ex) {
-                runOnUiThread(() -> {
-                    saveButton.setEnabled(true);
-                    toast("Could not sync registration: " + ex.getMessage());
-                });
-            }
-        }).start();
     }
 
     private String httpRequest(String address, String postBody) throws Exception {
