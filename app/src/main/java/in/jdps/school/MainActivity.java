@@ -19,7 +19,7 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
-    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbwKk_ZkMM0AxHaEpOnDRW_9c_cFnrhyUfF0lbvsLRe8d6yznSm62SHEvF8Yno4iXr59/exec";
+    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbx43R-m6BVaD3-w3ay9s9Ur5yAV577tP3Ak4BT9-2WNf2j_Xti2uGTFx2n9Ztdj_Xt5/exec";
     private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
     private static final int GREEN = Color.rgb(79, 70, 229);
     private static final int DARK = Color.rgb(17, 24, 39);
@@ -33,6 +33,11 @@ public class MainActivity extends Activity {
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
 private boolean navigatingBack = false;
+    private static final int HOMEWORK_PICKER_REQUEST = 44;
+    private String pendingHomeworkClass, pendingHomeworkStudent, pendingHomeworkSubject;
+    private final ArrayList<Uri> pendingHomeworkUris = new ArrayList<>();
+    private String staffRole = "teacher";
+    private String staffPassword = "";
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(24, 31, 54));
@@ -106,8 +111,11 @@ private boolean navigatingBack = false;
         new AlertDialog.Builder(this).setTitle("Teacher Login").setView(password)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Login", (d, w) -> {
-                if ("ALOK29".equals(password.getText().toString())) showShell("home");
-                else toast("Incorrect teacher password");
+                if ("ALOK29".equals(password.getText().toString())) {
+                    staffRole = "teacher"; staffPassword = password.getText().toString();
+                    getSharedPreferences(PREF, 0).edit().putString("staff_role", staffRole).putString("staff_password", staffPassword).apply();
+                    showShell("home");
+                } else toast("Incorrect teacher password");
             }).show();
     }
 
@@ -117,35 +125,95 @@ private boolean navigatingBack = false;
         new AlertDialog.Builder(this).setTitle("Admin Panel").setView(password)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Continue", (d, w) -> {
-                if ("ADMIN29".equals(password.getText().toString())) showShell("admin");
-                else toast("Incorrect admin password");
+                if ("ADMIN29".equals(password.getText().toString())) {
+                    staffRole = "admin"; staffPassword = password.getText().toString();
+                    getSharedPreferences(PREF, 0).edit().putString("staff_role", staffRole).putString("staff_password", staffPassword).apply();
+                    showShell("admin");
+                } else toast("Incorrect admin password");
             }).show();
     }
 
     private void studentHomeworkPage() {
         LinearLayout page = column(); page.setPadding(dp(20), dp(22), dp(20), dp(24)); page.setBackgroundColor(BG);
         page.addView(text("Submit Homework", 23, DARK, true));
-        page.addView(text("Select your class and enter your details before choosing notebook photos.", 13, MUTED, false));
+        page.addView(text("Upload up to 8 notebook photos. They are stored privately in the school's Drive.", 13, MUTED, false));
         Spinner cls = new Spinner(this);
         String[] classes = {"Select class", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8"};
         cls.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, classes));
         page.addView(cls, lp(-1, 52));
         EditText student = new EditText(this); student.setHint("Student name"); page.addView(student, lp(-1, 52));
-        EditText roll = new EditText(this); roll.setHint("Roll number"); roll.setInputType(2); page.addView(roll, lp(-1, 52));
         Spinner subject = new Spinner(this);
         String[] subjects = {"Select subject", "English", "Hindi", "Mathematics", "Science", "Social Studies", "Computer"};
         subject.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, subjects));
         page.addView(subject, lp(-1, 52));
-        Button camera = button("Choose homework page photo"); page.addView(camera, lp(-1, 52));
-        camera.setOnClickListener(v -> {
+        TextView selected = text("No photos selected", 12, MUTED, false);
+        selected.setPadding(0, dp(8), 0, dp(8)); page.addView(selected);
+        Button choose = button("Choose photos (up to 8)"); page.addView(choose, lp(-1, 50));
+        choose.setOnClickListener(v -> {
             if (cls.getSelectedItemPosition() == 0 || student.length() == 0 || subject.getSelectedItemPosition() == 0) {
-                toast("Please select class, subject and enter student name first"); return;
+                toast("Select class, subject and enter student name first"); return;
             }
-            Intent pick = new Intent(Intent.ACTION_GET_CONTENT); pick.setType("image/*");
-            startActivityForResult(Intent.createChooser(pick, "Choose homework page photo"), 44);
+            pendingHomeworkClass = cls.getSelectedItem().toString();
+            pendingHomeworkStudent = student.getText().toString().trim();
+            pendingHomeworkSubject = subject.getSelectedItem().toString();
+            Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+            pick.setType("image/*"); pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+            pick.addCategory(Intent.CATEGORY_OPENABLE);
+            startActivityForResult(pick, HOMEWORK_PICKER_REQUEST);
         });
+        Button upload = button("Submit Homework"); LinearLayout.LayoutParams up = lp(-1, 50); up.topMargin = dp(10); page.addView(upload, up);
+        upload.setOnClickListener(v -> uploadSelectedHomework());
         Button back = button("Back to Home"); LinearLayout.LayoutParams bp = lp(-1, 48); bp.topMargin = dp(12);
         page.addView(back, bp); back.setOnClickListener(v -> showPublicHome()); setContentView(page);
+    }
+
+    private void uploadSelectedHomework() {
+        if (pendingHomeworkUris.isEmpty()) { toast("Please choose homework photos first"); return; }
+        final ProgressDialog progress = ProgressDialog.show(this, "Uploading", "Please wait while photos upload...", true, false);
+        new Thread(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("action", "submitHomework");
+                payload.put("key", SHEETS_API_KEY);
+                payload.put("student", pendingHomeworkStudent);
+                payload.put("className", pendingHomeworkClass);
+                payload.put("subject", pendingHomeworkSubject);
+                payload.put("homeworkDate", new SimpleDateFormat("yyyy-MM-dd", Locale.US).format(new Date()));
+                JSONArray files = new JSONArray();
+                for (int i = 0; i < pendingHomeworkUris.size(); i++) {
+                    Uri uri = pendingHomeworkUris.get(i);
+                    byte[] bytes;
+                    try (InputStream in = getContentResolver().openInputStream(uri);
+                         ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                        if (in == null) throw new IOException("Cannot read selected photo");
+                        byte[] buffer = new byte[8192]; int n;
+                        while ((n = in.read(buffer)) != -1) {
+                            out.write(buffer, 0, n);
+                            if (out.size() > 5 * 1024 * 1024) throw new IOException("Each photo must be below 5 MB");
+                        }
+                        bytes = out.toByteArray();
+                    }
+                    String mime = getContentResolver().getType(uri);
+                    if (mime == null || !(mime.equals("image/jpeg") || mime.equals("image/png") || mime.equals("image/webp")))
+                        throw new IOException("Only JPG, PNG and WEBP photos are supported");
+                    JSONObject file = new JSONObject();
+                    file.put("fileName", "homework-" + (i + 1) + (mime.equals("image/png") ? ".png" : mime.equals("image/webp") ? ".webp" : ".jpg"));
+                    file.put("mimeType", mime);
+                    file.put("base64", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP));
+                    files.put(file);
+                }
+                payload.put("files", files);
+                JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, payload.toString()));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Upload failed"));
+                runOnUiThread(() -> {
+                    progress.dismiss(); pendingHomeworkUris.clear();
+                    toast("Homework submitted successfully!");
+                    showPublicHome();
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> { progress.dismiss(); toast("Upload failed: " + ex.getMessage()); });
+            }
+        }).start();
     }
 
     private GradientDrawable shape(int color, int radius) {
@@ -429,6 +497,11 @@ private boolean navigatingBack = false;
         statCard(stats, "PARENT CONTACTS", String.valueOf(parents));
         body.addView(stats);
 
+        sectionTitle("Homework review", "View student-submitted notebook photos");
+        Button reviewHomework = button("Review Submitted Homework");
+        body.addView(reviewHomework, lp(-1, 48));
+        reviewHomework.setOnClickListener(v -> loadHomeworkSubmissions());
+
         sectionTitle("Online learning", "Class-wise live Google Meet sessions");
         Button online = button("Open Online Classes");
         body.addView(online, lp(-1, 50));
@@ -671,6 +744,15 @@ private boolean navigatingBack = false;
 
     @Override protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == HOMEWORK_PICKER_REQUEST && res == RESULT_OK && data != null) {
+            pendingHomeworkUris.clear();
+            if (data.getClipData() != null) {
+                android.content.ClipData clip = data.getClipData();
+                for (int i = 0; i < clip.getItemCount() && i < 8; i++) pendingHomeworkUris.add(clip.getItemAt(i).getUri());
+                if (clip.getItemCount() > 8) toast("Only the first 8 photos will be uploaded");
+            } else if (data.getData() != null) pendingHomeworkUris.add(data.getData());
+            toast(pendingHomeworkUris.size() + " photo(s) selected. Tap Submit Homework.");
+        }
         if (req == 42 && res == RESULT_OK && data != null) {
             try {
                 InputStream in = getContentResolver().openInputStream(data.getData());
@@ -734,8 +816,7 @@ private boolean navigatingBack = false;
         list.addView(loading);
         new Thread(() -> {
             try {
-                String url = SHEETS_API_URL + "?action=listMeetings&key=" +
-                    URLEncoder.encode(SHEETS_API_KEY, "UTF-8");
+                String url = staffAuthQuery("listMeetings");
                 JSONObject result = new JSONObject(httpRequest(url, null));
                 if (!"success".equals(result.optString("status")))
                     throw new Exception(result.optString("message", "Could not load classes"));
@@ -907,6 +988,9 @@ private boolean navigatingBack = false;
         Button records = button("Refresh registered students");
         body.addView(records, lp(-1, 50));
         records.setOnClickListener(v -> showRecords());
+        Button homework = button("View submitted homework");
+        LinearLayout.LayoutParams hwLp = lp(-1, 50); hwLp.topMargin = dp(10); body.addView(homework, hwLp);
+        homework.setOnClickListener(v -> loadHomeworkSubmissions());
         Button logout = button("Logout");
         LinearLayout.LayoutParams lp = lp(-1, 48); lp.topMargin = dp(10);
         body.addView(logout, lp);
@@ -925,6 +1009,70 @@ private boolean navigatingBack = false;
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(78), 1);
         p.setMargins(dp(3), dp(5), dp(3), dp(5));
         parent.addView(c, p);
+    }
+
+    private String staffAuthQuery(String action) throws Exception {
+        String role = getSharedPreferences(PREF, 0).getString("staff_role", "teacher");
+        String password = getSharedPreferences(PREF, 0).getString("staff_password", "");
+        return SHEETS_API_URL + "?action=" + URLEncoder.encode(action, "UTF-8") +
+            "&key=" + URLEncoder.encode(SHEETS_API_KEY, "UTF-8") +
+            "&role=" + URLEncoder.encode(role, "UTF-8") +
+            "&staffPassword=" + URLEncoder.encode(password, "UTF-8");
+    }
+
+    private void loadHomeworkSubmissions() {
+        toast("Loading homework submissions...");
+        new Thread(() -> {
+            try {
+                JSONObject result = new JSONObject(httpRequest(staffAuthQuery("listHomework"), null));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
+                JSONArray rows = result.optJSONArray("submissions");
+                if (rows == null) rows = new JSONArray();
+                runOnUiThread(() -> displayHomeworkSubmissions(rows));
+            } catch (Exception e) { runOnUiThread(() -> toast("Homework error: " + e.getMessage())); }
+        }).start();
+    }
+
+    private void displayHomeworkSubmissions(JSONArray rows) {
+        body.removeAllViews();
+        sectionTitle("Submitted Homework", rows.length() + " submissions");
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject item = rows.optJSONObject(i); if (item == null) continue;
+            LinearLayout card = column(); card.setPadding(dp(14), dp(12), dp(14), dp(12));
+            card.setBackground(outline(Color.WHITE, 16, LINE));
+            LinearLayout.LayoutParams cp = lp(-1, -2); cp.bottomMargin = dp(9); body.addView(card, cp);
+            card.addView(text(item.optString("student") + " • " + item.optString("className"), 15, DARK, true));
+            card.addView(text(item.optString("subject") + " • " + item.optString("homeworkDate"), 12, MUTED, false));
+            JSONArray ids = new JSONArray();
+            String[] fileIds = item.optString("fileIds").split(",");
+            for (String id : fileIds) if (!id.trim().isEmpty()) ids.put(id.trim());
+            card.addView(text(ids.length() + " photo(s)", 11, MUTED, false));
+            for (int j = 0; j < ids.length(); j++) {
+                final String fileId = ids.optString(j);
+                Button view = button("View Photo " + (j + 1));
+                LinearLayout.LayoutParams vp = lp(-1, 40); vp.topMargin = dp(5); card.addView(view, vp);
+                view.setOnClickListener(v -> viewPrivateHomeworkPhoto(fileId));
+            }
+        }
+    }
+
+    private void viewPrivateHomeworkPhoto(String fileId) {
+        new Thread(() -> {
+            try {
+                String url = staffAuthQuery("getHomeworkFile") + "&fileId=" + URLEncoder.encode(fileId, "UTF-8");
+                JSONObject result = new JSONObject(httpRequest(url, null));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
+                byte[] bytes = android.util.Base64.decode(result.getString("base64"), android.util.Base64.DEFAULT);
+                Bitmap bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.length);
+                runOnUiThread(() -> {
+                    if (bitmap == null) { toast("Could not display photo"); return; }
+                    ImageView image = new ImageView(this); image.setImageBitmap(bitmap);
+                    image.setAdjustViewBounds(true); image.setMaxHeight(dp(560));
+                    new AlertDialog.Builder(this).setTitle(result.optString("fileName", "Homework Photo"))
+                        .setView(image).setPositiveButton("Close", null).show();
+                });
+            } catch (Exception e) { runOnUiThread(() -> toast("Photo error: " + e.getMessage())); }
+        }).start();
     }
 
     private void showRecords() {
