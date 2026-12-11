@@ -489,50 +489,40 @@ private boolean navigatingBack = false;
     private String val(EditText e) { return e.getText().toString().trim(); }
 
     private void admissionPage() {
-        sectionTitle("New admission", "Student and parent details");
-        cardText("Registration charge: ₹500. Admission is free of cost. Complete the details, then choose a payment method.");
+        sectionTitle("Student Registration", "Enter student and parent details");
         EditText name = field("Student full name *");
-        EditText dob = field("Date of birth (select from calendar)");
+        EditText dob = field("Date of birth");
         dob.setFocusable(false);
         dob.setClickable(true);
-        dob.setCompoundDrawablesWithIntrinsicBounds(0, 0, android.R.drawable.ic_menu_my_calendar, 0);
         dob.setOnClickListener(v -> {
             Calendar today = Calendar.getInstance();
-            DatePickerDialog picker = new DatePickerDialog(this, (view, year, month, day) ->
+            new DatePickerDialog(this, (view, year, month, day) ->
                 dob.setText(String.format(Locale.getDefault(), "%02d-%02d-%04d", day, month + 1, year)),
-                today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH));
-            picker.getDatePicker().setMaxDate(today.getTimeInMillis());
-            picker.show();
+                today.get(Calendar.YEAR), today.get(Calendar.MONTH), today.get(Calendar.DAY_OF_MONTH)).show();
         });
         TextView classLabel = text("Applying for class", 12, MUTED, true);
-        classLabel.setPadding(dp(2), 0, 0, dp(6));
         body.addView(classLabel);
         Spinner cls = new Spinner(this);
         String[] classOptions = {"Select class", "Play Group", "Nursery", "LKG", "UKG",
             "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8"};
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, classOptions);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        cls.setAdapter(adapter);
-        cls.setBackground(outline(Color.WHITE, 14, LINE));
-        LinearLayout.LayoutParams cp = lp(-1, 52); cp.bottomMargin = dp(10);
-        body.addView(cls, cp);
+        cls.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, classOptions));
+        body.addView(cls, lp(-1, 52));
         EditText father = field("Father's name");
         EditText mother = field("Mother's name");
         EditText mobile = field("Parent mobile number *");
         EditText address = field("Full address");
-        Button next = button("Next • Choose payment method");
-        body.addView(next, lp(-1, 54));
-        next.setOnClickListener(v -> {
+        Button submit = button("Submit Registration");
+        body.addView(submit, lp(-1, 54));
+        submit.setOnClickListener(v -> {
             if (name.length() == 0 || mobile.length() == 0 || cls.getSelectedItemPosition() == 0) {
                 toast("Enter student name, mobile number and select class");
                 return;
             }
             JSONObject record = new JSONObject();
-            String regId = "JDPS-" + System.currentTimeMillis();
             try {
                 record.put("action", "add");
                 record.put("key", SHEETS_API_KEY);
-                record.put("registrationId", regId);
+                record.put("registrationId", "JDPS-" + System.currentTimeMillis());
                 record.put("student", val(name));
                 record.put("dob", val(dob));
                 record.put("class", cls.getSelectedItem().toString());
@@ -540,117 +530,26 @@ private boolean navigatingBack = false;
                 record.put("mother", val(mother));
                 record.put("mobile", val(mobile));
                 record.put("address", val(address));
-                record.put("amount", 500);
-                record.put("paymentStatus", "PENDING");
-                record.put("paymentMode", "");
             } catch (Exception ex) { toast("Could not prepare registration"); return; }
-            showPaymentSelection(record);
+            submit.setEnabled(false);
+            new Thread(() -> {
+                try {
+                    JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, record.toString()));
+                    if (!"success".equals(result.optString("status")))
+                        throw new Exception(result.optString("message", "Registration was not saved"));
+                    runOnUiThread(() -> {
+                        submit.setEnabled(true);
+                        toast("Student registration submitted successfully.");
+                        showShell("admission");
+                    });
+                } catch (Exception ex) {
+                    runOnUiThread(() -> {
+                        submit.setEnabled(true);
+                        toast("Could not save registration: " + ex.getMessage());
+                    });
+                }
+            }).start();
         });
-    }
-
-    private void showPaymentSelection(JSONObject record) {
-        body.removeAllViews();
-        sectionTitle("Choose payment method", "Select one option, then tap Next");
-        cardText("Student: " + record.optString("student") + "\\nRegistration charge: ₹500\\nAdmission fee: FREE");
-        RadioGroup choices = new RadioGroup(this);
-        choices.setOrientation(RadioGroup.VERTICAL);
-        choices.setPadding(dp(12), dp(8), dp(12), dp(8));
-        choices.setBackground(outline(Color.WHITE, 16, LINE));
-
-        RadioButton gpay = new RadioButton(this);
-        gpay.setId(View.generateViewId());
-        gpay.setText("  Google Pay");
-        gpay.setTextSize(16); gpay.setTextColor(DARK);
-        setPaymentAppIcon(gpay, "com.google.android.apps.nbu.paisa.user", "G");
-        gpay.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
-        choices.addView(gpay, lp(-1, 58));
-
-        RadioButton phonepe = new RadioButton(this);
-        phonepe.setId(View.generateViewId());
-        phonepe.setText("  PhonePe");
-        phonepe.setTextSize(16); phonepe.setTextColor(DARK);
-        setPaymentAppIcon(phonepe, "com.phonepe.app", "P");
-        phonepe.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
-        choices.addView(phonepe, lp(-1, 58));
-
-        RadioButton paytm = new RadioButton(this);
-        paytm.setId(View.generateViewId());
-        paytm.setText("  Paytm");
-        paytm.setTextSize(16); paytm.setTextColor(DARK);
-        setPaymentAppIcon(paytm, "net.one97.paytm", "P");
-        paytm.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
-        choices.addView(paytm, lp(-1, 58));
-
-        RadioButton cash = new RadioButton(this);
-        cash.setId(View.generateViewId());
-        cash.setText("  Cash payment at school");
-        cash.setTextSize(16); cash.setTextColor(DARK);
-        cash.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
-        choices.addView(cash, lp(-1, 58));
-        body.addView(choices, lp(-1, -2));
-
-        TextView note = text("Payment status will remain PENDING until the school verifies receipt of ₹500.", 12, MUTED, false);
-        note.setPadding(dp(4), dp(12), dp(4), dp(12));
-        body.addView(note);
-        Button next = button("Next • Submit registration");
-        body.addView(next, lp(-1, 54));
-        Button back = button("Back to details");
-        LinearLayout.LayoutParams backLp = lp(-1, 48); backLp.topMargin = dp(8);
-        body.addView(back, backLp);
-        back.setOnClickListener(v -> admissionPage());
-
-        next.setOnClickListener(v -> {
-            int selected = choices.getCheckedRadioButtonId();
-            if (selected == -1) {
-                toast("Please select G Pay, PhonePe or Cash");
-                return;
-            }
-            String mode = selected == gpay.getId() ? "GOOGLE_PAY" :
-                selected == phonepe.getId() ? "PHONEPE" :
-                selected == paytm.getId() ? "PAYTM" : "CASH";
-            try { record.put("paymentMode", mode); }
-            catch (Exception ex) { toast("Could not save payment choice"); return; }
-            next.setEnabled(false);
-            postAdmission(record, next, record.optString("registrationId"));
-        });
-    }
-
-    private void setPaymentAppIcon(RadioButton button, String packageName, String fallback) {
-        try {
-            android.graphics.drawable.Drawable icon = getPackageManager().getApplicationIcon(packageName);
-            icon.setBounds(0, 0, dp(30), dp(30));
-            button.setCompoundDrawables(icon, null, null, null);
-            button.setCompoundDrawablePadding(dp(12));
-        } catch (Exception ignored) {
-            TextView unused = null;
-            android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
-            circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-            circle.setColor("G".equals(fallback) ? Color.WHITE : Color.rgb(95, 37, 159));
-            circle.setStroke(dp(1), LINE);
-            circle.setSize(dp(30), dp(30));
-            button.setCompoundDrawables(circle, null, null, null);
-            button.setCompoundDrawablePadding(dp(12));
-        }
-    }
-
-    private void launchUpiPayment(String registrationId, String mode) {
-        String uri = "upi://pay?pa=7079091036@ybl&pn=VIPUL%20KUMAR&am=500&cu=INR&tn=" +
-            Uri.encode("JDPS Registration " + registrationId);
-        Intent intent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
-        String packageName = "GOOGLE_PAY".equals(mode)
-            ? "com.google.android.apps.nbu.paisa.user"
-            : "PHONEPE".equals(mode) ? "com.phonepe.app" : "net.one97.paytm";
-        intent.setPackage(packageName);
-        try {
-            startActivity(intent);
-        } catch (Exception first) {
-            try {
-                Intent chooserIntent = new Intent(Intent.ACTION_VIEW, Uri.parse(uri));
-                startActivity(Intent.createChooser(chooserIntent, "Choose UPI payment app"));
-            } catch (Exception second) {
-                toast("Selected UPI app is not available. Install it or contact the school.");
-            }
-        }
     }
 
     private void noticePage() {
@@ -1004,17 +903,10 @@ private boolean navigatingBack = false;
     }
 
     private void adminPage() {
-        sectionTitle("Admission Management", "Registered students and payment control");
+        sectionTitle("Student Records", "View submitted registration details");
         Button records = button("Refresh registered students");
         body.addView(records, lp(-1, 50));
         records.setOnClickListener(v -> showRecords());
-        cardText("Registration charge: ₹500 • Admission: FREE. Mark a student PAID only after confirming the payment in the bank / UPI account or receiving cash.");
-        Button school = button("School profile");
-        LinearLayout.LayoutParams sp = lp(-1, 48); sp.topMargin = dp(10);
-        body.addView(school, sp);
-        school.setOnClickListener(v -> new AlertDialog.Builder(this).setTitle("Junior Delhi Public School")
-            .setMessage("Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar – 844121\\nPhone: 7033703370")
-            .setPositiveButton("OK", null).show());
         Button logout = button("Logout");
         LinearLayout.LayoutParams lp = lp(-1, 48); lp.topMargin = dp(10);
         body.addView(logout, lp);
@@ -1053,55 +945,19 @@ private boolean navigatingBack = false;
     private void displayCloudRecords(JSONArray records) {
         body.removeAllViews();
         sectionTitle("Registered Students", records.length() + " total records");
-        int paid = 0, pending = 0;
-        for (int i = 0; i < records.length(); i++) {
-            JSONObject o = records.optJSONObject(i);
-            if (o != null && "PAID".equalsIgnoreCase(o.optString("paymentStatus"))) paid++; else pending++;
-        }
-        LinearLayout stats = row();
-        statCard(stats, "TOTAL", String.valueOf(records.length()));
-        statCard(stats, "PAID", String.valueOf(paid));
-        statCard(stats, "PENDING", String.valueOf(pending));
-        body.addView(stats);
         for (int i = 0; i < records.length(); i++) {
             JSONObject o = records.optJSONObject(i);
             if (o == null) continue;
-            final JSONObject rec = o;
-            String id = o.optString("registrationId");
-            String status = o.optString("paymentStatus", "PENDING");
             LinearLayout card = column();
             card.setPadding(dp(15), dp(14), dp(15), dp(14));
             card.setBackground(outline(Color.WHITE, 17, LINE));
             LinearLayout.LayoutParams cardLp = lp(-1, -2); cardLp.bottomMargin = dp(10);
             body.addView(card, cardLp);
-            LinearLayout top = row();
-            top.addView(text(o.optString("student", "Student"), 16, DARK, true),
-                new LinearLayout.LayoutParams(0, -2, 1));
-            TextView badge = text(status.toUpperCase(Locale.ROOT), 10,
-                "PAID".equalsIgnoreCase(status) ? Color.rgb(22, 130, 75) : Color.rgb(180, 110, 20), true);
-            badge.setPadding(dp(9), dp(5), dp(9), dp(5));
-            badge.setBackground(shape("PAID".equalsIgnoreCase(status) ? Color.rgb(225, 247, 235) : Color.rgb(255, 244, 220), 20));
-            top.addView(badge); card.addView(top);
-            card.addView(text(o.optString("class") + "  •  " + o.optString("dob"), 12, MUTED, false));
-            card.addView(text("Parent: " + o.optString("mobile") + "\\nReg. ID: " + id, 12, MUTED, false));
-            card.addView(text("Registration charge: ₹500  •  Mode: " + o.optString("paymentMode", "—"), 12, DARK, true));
-            if ("PAID".equalsIgnoreCase(status)) {
-                Button slip = button("Generate / Share receipt");
-                LinearLayout.LayoutParams bp = lp(-1, 44); bp.topMargin = dp(8);
-                card.addView(slip, bp);
-                slip.setOnClickListener(v -> shareReceipt(rec));
-            } else {
-                LinearLayout actions = row();
-                Button mark = button("Mark as PAID");
-                Button cash = button("Paid by Cash");
-                LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(0, dp(44), 1);
-                ap.topMargin = dp(8); ap.rightMargin = dp(5); actions.addView(mark, ap);
-                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(44), 1);
-                cp.topMargin = dp(8); cp.leftMargin = dp(5); actions.addView(cash, cp);
-                card.addView(actions);
-                mark.setOnClickListener(v -> markRecordPaid(id, "UPI"));
-                cash.setOnClickListener(v -> markRecordPaid(id, "CASH"));
-            }
+            card.addView(text(o.optString("student", "Student"), 16, DARK, true));
+            card.addView(text(o.optString("class") + " • DOB: " + o.optString("dob"), 12, MUTED, false));
+            card.addView(text("Father: " + o.optString("father") + "\\nMother: " + o.optString("mother"), 12, DARK, false));
+            card.addView(text("Mobile: " + o.optString("mobile") + "\\nAddress: " + o.optString("address"), 12, MUTED, false));
+            card.addView(text("Registration ID: " + o.optString("registrationId"), 10, MUTED, false));
         }
     }
 
@@ -1147,150 +1003,7 @@ private boolean navigatingBack = false;
         line.setStrokeWidth(2);
 
         // Main invoice sheet
-        p.setColor(Color.WHITE);
-        canvas.drawRoundRect(35, 35, 965, 1465, 28, 28, p);
-
-        // School header
-        p.setColor(GREEN);
-        canvas.drawRoundRect(35, 35, 965, 275, 28, 28, p);
-        p.setColor(Color.WHITE);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        p.setTextSize(43);
-        canvas.drawText("JUNIOR DELHI PUBLIC SCHOOL", 500, 105, p);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        p.setTextSize(25);
-        canvas.drawText("Jalalpur Road, Near BSNL Tower", 500, 153, p);
-        canvas.drawText("Lalganj, Vaishali, Bihar - 844121", 500, 190, p);
-        p.setTextSize(22);
-        canvas.drawText("REGISTRATION FEE • OFFICIAL RECEIPT", 500, 238, p);
-
-        // Paid status and receipt metadata
-        p.setTextAlign(Paint.Align.LEFT);
-        p.setColor(DARK);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        p.setTextSize(34);
-        canvas.drawText("PAYMENT RECEIPT", 75, 345, p);
-        p.setColor(Color.rgb(22, 130, 75));
-        canvas.drawRoundRect(755, 300, 910, 360, 30, 30, p);
-        p.setColor(Color.WHITE);
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setTextSize(26);
-        canvas.drawText("PAID", 832, 340, p);
-
-        String receiptId = rec.optString("registrationId", "—");
-        String date = new SimpleDateFormat("dd-MM-yyyy HH:mm", Locale.getDefault()).format(new Date());
-        p.setTextAlign(Paint.Align.LEFT);
-        p.setColor(MUTED);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        p.setTextSize(23);
-        canvas.drawText("Receipt No.: " + receiptId, 75, 405, p);
-        canvas.drawText("Receipt Date: " + date, 75, 445, p);
-        canvas.drawText("Academic Session: 2026-2027", 75, 485, p);
-        canvas.drawLine(75, 520, 925, 520, line);
-
-        // Student details section
-        p.setColor(GREEN);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        p.setTextSize(27);
-        canvas.drawText("STUDENT & PARENT DETAILS", 75, 575, p);
-
-        String[][] details = {
-            {"Student Name", rec.optString("student", "—")},
-            {"Father's Name", rec.optString("father", "—")},
-            {"Class", rec.optString("class", "—")},
-            {"Date of Birth", rec.optString("dob", "—")},
-            {"Parent Phone", rec.optString("mobile", "—")},
-            {"Address", rec.optString("address", "—")}
-        };
-        int y = 635;
-        p.setTextSize(23);
-        for (String[] detail : details) {
-            p.setColor(MUTED);
-            p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-            canvas.drawText(detail[0], 80, y, p);
-            p.setColor(DARK);
-            p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-            canvas.drawText(detail[1].isEmpty() ? "—" : detail[1], 330, y, p);
-            y += 58;
-        }
-        canvas.drawLine(75, 1000, 925, 1000, line);
-
-        // Invoice table
-        p.setColor(GREEN);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        p.setTextSize(27);
-        canvas.drawText("FEE DETAILS", 75, 1050, p);
-        p.setColor(Color.rgb(241, 243, 249));
-        canvas.drawRoundRect(75, 1080, 925, 1140, 10, 10, p);
-        p.setColor(DARK);
-        p.setTextSize(22);
-        canvas.drawText("Description", 95, 1119, p);
-        p.setTextAlign(Paint.Align.RIGHT);
-        canvas.drawText("Amount", 900, 1119, p);
-        p.setTextAlign(Paint.Align.LEFT);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        canvas.drawText("Registration Charge", 95, 1185, p);
-        p.setTextAlign(Paint.Align.RIGHT);
-        canvas.drawText("₹500.00", 900, 1185, p);
-        p.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText("Admission Fee", 95, 1245, p);
-        p.setTextAlign(Paint.Align.RIGHT);
-        canvas.drawText("FREE", 900, 1245, p);
-        canvas.drawLine(75, 1275, 925, 1275, line);
-
-        p.setColor(DARK);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.BOLD));
-        p.setTextSize(28);
-        p.setTextAlign(Paint.Align.LEFT);
-        canvas.drawText("TOTAL AMOUNT RECEIVED", 95, 1330, p);
-        p.setColor(Color.rgb(22, 130, 75));
-        p.setTextAlign(Paint.Align.RIGHT);
-        canvas.drawText("₹500.00", 900, 1330, p);
-
-        p.setTextAlign(Paint.Align.CENTER);
-        p.setColor(MUTED);
-        p.setTypeface(Typeface.create("sans-serif", Typeface.NORMAL));
-        p.setTextSize(19);
-        canvas.drawText("Payment Mode: " + rec.optString("paymentMode", "—"), 500, 1380, p);
-        canvas.drawText("Admission is free of cost. Receipt issued for registration charge only.", 500, 1420, p);
-        canvas.drawText("Thank you • Junior Delhi Public School", 500, 1450, p);
-
-        String receiptText = "JUNIOR DELHI PUBLIC SCHOOL\n"
-            + "Jalalpur Road, Near BSNL Tower, Lalganj, Vaishali, Bihar - 844121\n"
-            + "REGISTRATION FEE RECEIPT - PAID\n"
-            + "Receipt No.: " + receiptId + "\n"
-            + "Session: 2026-2027\n"
-            + "Student: " + rec.optString("student") + "\n"
-            + "Father's Name: " + rec.optString("father") + "\n"
-            + "Class: " + rec.optString("class") + "\n"
-            + "Phone: " + rec.optString("mobile") + "\n"
-            + "Address: " + rec.optString("address") + "\n"
-            + "Registration Charge: ₹500.00\nAdmission Fee: FREE\n"
-            + "Total Received: ₹500.00\nPayment Mode: " + rec.optString("paymentMode")
-            + "\nStatus: PAID\nDate: " + date
-            + "\nAdmission is free of cost. Receipt issued for registration charge only.";
-
-        try {
-            File f = new File(getCacheDir(), "JDPS-Paid-Invoice-" + receiptId + ".png");
-            try (FileOutputStream out = new FileOutputStream(f)) {
-                bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
-            }
-            Uri uri = FileProvider.getUriForFile(this, "in.jdps.school.fileprovider", f);
-            Intent send = new Intent(Intent.ACTION_SEND);
-            send.setType("image/png");
-            send.putExtra(Intent.EXTRA_STREAM, uri);
-            send.putExtra(Intent.EXTRA_TEXT, receiptText);
-            send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(send, "Share paid fee invoice"));
-        } catch (Exception e) {
-            toast("Invoice could not be generated: " + e.getMessage());
-        } finally {
-            bmp.recycle();
-        }
-    }
-
-    private void postAdmission(JSONObject record, Button saveButton, String registrationId) {
+        p.setColor(Colo    private void postAdmission(JSONObject record, Button saveButton, String registrationId) {
         new Thread(() -> {
             try {
                 JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, record.toString()));
