@@ -34,6 +34,7 @@ public class MainActivity extends Activity {
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
 private boolean navigatingBack = false;
     private boolean welcomeAnnounced = false;
+    private String selectedReviewClass = "";
     private static final int HOMEWORK_PICKER_REQUEST = 44;
     private String pendingHomeworkClass, pendingHomeworkRoll, pendingHomeworkStudent, pendingHomeworkSubject;
     private final ArrayList<Uri> pendingHomeworkUris = new ArrayList<>();
@@ -581,6 +582,9 @@ private boolean navigatingBack = false;
             case "parents": parentsPage(); break;
             case "admin": adminPage(); break;
             case "online": showOnlineClasses(); break;
+            case "homeworkClass": homeworkClassPickerPage(); break;
+            case "homeworkSubject": homeworkSubjectPickerPage(); break;
+            case "homeworkResults": homeworkResultsLoadingPage(); break;
             default: homePage();
         }
     }
@@ -1303,22 +1307,100 @@ private boolean navigatingBack = false;
     }
 
     private void loadHomeworkSubmissions() {
-        toast("Loading homework submissions...");
+        selectedReviewClass = "";
+        showShell("homeworkClass");
+    }
+
+    private void homeworkClassPickerPage() {
+        sectionTitle("Homework Review", "First select a class to review its homework.");
+        String[] classes = {"Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6"};
+        String[] icons = {"1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣"};
+        for (int i = 0; i < classes.length; i += 2) {
+            LinearLayout line = row();
+            final String firstClass = classes[i];
+            dashboardTile(line, icons[i], firstClass, "View homework", () -> {
+                selectedReviewClass = firstClass;
+                showShell("homeworkSubject");
+            });
+            if (i + 1 < classes.length) {
+                final String secondClass = classes[i + 1];
+                dashboardTile(line, icons[i + 1], secondClass, "View homework", () -> {
+                    selectedReviewClass = secondClass;
+                    showShell("homeworkSubject");
+                });
+            }
+            body.addView(line);
+        }
+    }
+
+    private void homeworkSubjectPickerPage() {
+        sectionTitle(selectedReviewClass + " — Select Subject", "Choose a subject to see submitted homework.");
+        String[][] subjects = {
+            {"📘", "English"}, {"📕", "Hindi"},
+            {"➗", "Mathematics"}, {"🔬", "Science"},
+            {"🌍", "Social Studies"}, {"💻", "Computer"}
+        };
+        for (int i = 0; i < subjects.length; i += 2) {
+            LinearLayout line = row();
+            for (int j = i; j < Math.min(i + 2, subjects.length); j++) {
+                final String subjectName = subjects[j][1];
+                dashboardTile(line, subjects[j][0], subjectName, "View submissions", () -> {
+                    selectedReviewSubject = subjectName;
+                    showShell("homeworkResults");
+                    fetchHomeworkForSelection();
+                });
+            }
+            body.addView(line);
+        }
+    }
+
+    private String selectedReviewSubject = "";
+
+    private void homeworkResultsLoadingPage() {
+        sectionTitle("Homework Review", selectedReviewClass + " • " + selectedReviewSubject);
+        TextView loading = text("Loading submissions...", 14, MUTED, false);
+        loading.setPadding(0, dp(14), 0, dp(14));
+        body.addView(loading);
+    }
+
+    private void fetchHomeworkForSelection() {
         new Thread(() -> {
             try {
                 JSONObject result = new JSONObject(httpRequest(staffAuthQuery("listHomework"), null));
                 if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
-                JSONArray rows = result.optJSONArray("submissions");
-                if (rows == null) rows = new JSONArray();
-                final JSONArray finalRows = rows;
+                JSONArray source = result.optJSONArray("submissions");
+                JSONArray filtered = new JSONArray();
+                if (source != null) {
+                    for (int i = 0; i < source.length(); i++) {
+                        JSONObject item = source.optJSONObject(i);
+                        if (item == null) continue;
+                        if (selectedReviewClass.equalsIgnoreCase(item.optString("className", "").trim())
+                            && selectedReviewSubject.equalsIgnoreCase(item.optString("subject", "").trim())) {
+                            filtered.put(item);
+                        }
+                    }
+                }
+                final JSONArray finalRows = filtered;
                 runOnUiThread(() -> displayHomeworkSubmissions(finalRows));
-            } catch (Exception e) { runOnUiThread(() -> toast("Homework error: " + e.getMessage())); }
+            } catch (Exception e) {
+                runOnUiThread(() -> toast("Homework error: " + e.getMessage()));
+            }
         }).start();
     }
 
     private void displayHomeworkSubmissions(JSONArray rows) {
         body.removeAllViews();
-        sectionTitle("Submitted Homework", rows.length() + " submissions");
+        sectionTitle(selectedReviewClass + " • " + selectedReviewSubject, rows.length() + " submissions");
+        Button changeSelection = button("Change Class / Subject");
+        LinearLayout changeLp = lp(-1, 42); changeLp.bottomMargin = dp(10);
+        body.addView(changeSelection, changeLp);
+        changeSelection.setOnClickListener(v -> showShell("homeworkClass"));
+        if (rows.length() == 0) {
+            TextView empty = text("No homework submissions found for this class and subject.", 13, MUTED, false);
+            empty.setPadding(dp(4), dp(18), dp(4), dp(18));
+            body.addView(empty);
+            return;
+        }
         for (int i = 0; i < rows.length(); i++) {
             JSONObject item = rows.optJSONObject(i); if (item == null) continue;
             LinearLayout card = column(); card.setPadding(dp(14), dp(12), dp(14), dp(12));
