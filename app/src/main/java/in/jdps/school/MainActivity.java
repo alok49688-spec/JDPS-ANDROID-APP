@@ -39,6 +39,8 @@ private boolean navigatingBack = false;
     private String staffRole = "teacher";
     private String staffPassword = "";
     private boolean staffSession = false;
+    private String pendingPaymentStudent = "";
+    private String pendingPaymentMobile = "";
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         getWindow().setStatusBarColor(Color.rgb(8, 55, 32));
@@ -778,6 +780,8 @@ private boolean navigatingBack = false;
 
     private void showRegistrationPayment(String studentName, String parentMobile) {
         if (!"registrationPayment".equals(currentPage)) pageHistory.push(currentPage);
+        pendingPaymentStudent = studentName;
+        pendingPaymentMobile = parentMobile;
         currentPage = "registrationPayment";
         LinearLayout panel = column();
         panel.setPadding(dp(20), dp(18), dp(20), dp(18));
@@ -836,9 +840,6 @@ private boolean navigatingBack = false;
             .setTitle("Cash payment")
             .setMessage("Cash payment will be recorded only after school office verification. A payment slip is not generated until the admin marks it as paid.")
             .setPositiveButton("OK", (d,w) -> showPublicHome()).show());
-        Button done = button("Back to Home");
-        LinearLayout.LayoutParams dp = lp(-1, 48); dp.topMargin = dp(14); panel.addView(done, dp);
-        done.setOnClickListener(v -> showPublicHome());
         setContentView(panel);
     }
 
@@ -1001,7 +1002,7 @@ private boolean navigatingBack = false;
         LinearLayout page = column();
         page.setBackgroundColor(BG);
         page.setPadding(dp(18), dp(22), dp(18), dp(24));
-        if (!"online".equals(currentPage)) pageHistory.push(currentPage);
+        if (!navigatingBack && !"online".equals(currentPage)) pageHistory.push(currentPage);
         currentPage = "online";
         Button backTop = button("← Back");
         page.addView(backTop, lp(110, 42));
@@ -1465,6 +1466,7 @@ public void onBackPressed() {
         if ("public".equals(previousPage)) showPublicHome();
         else if ("online".equals(previousPage)) showOnlineClasses();
         else if ("studentHomework".equals(previousPage)) studentHomeworkPage();
+        else if ("registrationPayment".equals(previousPage)) showRegistrationPayment(pendingPaymentStudent, pendingPaymentMobile);
         else showShell(previousPage);
         navigatingBack = false;
     } else if ("registrationPayment".equals(currentPage) || "paymentMethods".equals(currentPage)) {
