@@ -1499,7 +1499,7 @@ private boolean navigatingBack = false;
         }
         for (int i = 0; i < subjects.size(); i += 2) {
             LinearLayout line = row();
-            for (int j = i; j < Math.min(i + 2, subjects.length); j++) {
+            for (int j = i; j < Math.min(i + 2, subjects.size()); j++) {
                 final String subjectName = subjects.get(j)[1];
                 dashboardTile(line, subjects.get(j)[0], subjectName, "View submissions", () -> {
                     selectedReviewSubject = subjectName;
