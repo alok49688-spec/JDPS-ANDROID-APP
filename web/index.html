@@ -1,5 +1,9 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#0b4b2c"><title>JDPS | Staff Workspace</title><link rel="stylesheet" href="./styles.css"></head>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#061316">
+<title>JDPS | Staff Workspace</title><link rel="stylesheet" href="./styles.css">
+</head>
 <body>
 <div class="app-shell">
 <aside class="sidebar">
@@ -10,7 +14,8 @@
   <button data-page="dashboard" class="active"><i>⌂</i><span>Overview</span><em>›</em></button>
   <button data-page="homework"><i>▤</i><span>Homework Review</span><em>›</em></button>
   <button data-page="meetings"><i>▣</i><span>Online Classes</span><em>›</em></button>
-  <button data-page="students" class="admin-only"><i>♙</i><span>Student Records</span><em>›</em></button>
+  <button data-page="students" class="admin-only" hidden><i>♙</i><span>Student Records</span><em>›</em></button>
+  <button data-page="admin" class="admin-only" hidden><i>▦</i><span>Admin Dashboard</span><em>›</em></button>
  </nav>
  <div class="sidebar-bottom"><div class="side-seal">✦</div><b>Learn · Play · Grow</b><small>Every day, a new beginning.</small></div>
 </aside>
@@ -18,7 +23,7 @@
  <header class="topbar"><div class="crumb"><span>JDPS</span><b>/</b><strong id="page-title">Staff Workspace</strong></div><div id="user-area" hidden><span class="status-dot"></span><span id="role-chip" class="role-chip"></span><button id="logout" class="logout">Sign out ↗</button></div><div id="guest-label" class="guest-label">STAFF PORTAL <span>● SECURE ACCESS</span></div></header>
  <section id="login-view" class="login-layout">
   <div class="welcome-card"><div class="welcome-kicker"><span></span> WELCOME TO YOUR SCHOOL WORKSPACE</div><h1>One school.<br><i>One connected</i><br>workspace.</h1><p>Everything your school team needs, thoughtfully organized in one place.</p><div class="welcome-stamp"><b>JDPS</b><small>EST. WITH PURPOSE</small></div><div class="welcome-foot">JUNIOR DELHI PUBLIC SCHOOL <span>LALGANJ · BIHAR</span></div></div>
-  <form id="login-form" class="login-panel"><div class="login-symbol">✦</div><div class="eyebrow">AUTHORIZED STAFF ONLY</div><h2>Welcome back</h2><p class="muted">Sign in to open your workspace.</p><label for="login-role">Your access</label><select id="login-role"><option value="teacher">Teacher</option><option value="admin">Administrator</option></select><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your staff password" required><button class="btn btn-primary full" type="submit">Enter workspace <span>→</span></button><p id="login-error" class="error"></p><div class="login-note">🔒 &nbsp;Your school workspace is for authorized staff.</div></form>
+  <form id="login-form" class="login-panel"><div class="login-symbol">✦</div><div class="eyebrow">AUTHORIZED STAFF ONLY</div><h2>Welcome back</h2><p class="muted">Sign in to open your workspace.</p><label for="login-id">Login ID</label><input id="login-id" type="text" autocomplete="username" placeholder="Enter your Login ID" required><label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" placeholder="Enter your password" required><button class="btn btn-primary full" type="submit">Enter workspace <span>→</span></button><p id="login-error" class="error"></p><div class="login-note">🔒 &nbsp;Your school workspace is for authorized staff.</div></form>
  </section>
  <section id="portal" hidden><div class="page-intro" id="page-intro"></div><div id="content"></div></section>
  <footer><span>© Junior Delhi Public School</span><span>STAFF WORKSPACE <b>·</b> LALGANJ</span></footer>
