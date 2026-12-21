@@ -231,3 +231,27 @@ footer{border-color:rgba(124,174,190,.2);color:#7f9ba1;letter-spacing:1.2px}
  .step-row{width:100%;justify-content:space-between;gap:4px;padding:10px}
  .step-line{width:12px}
 }
+
+
+/* JDPS teacher login, homework review and admin activity panels */
+.stats-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin:18px 0}
+.stat-card{padding:18px;border:1px solid rgba(106,160,167,.24);background:linear-gradient(145deg,rgba(15,31,34,.94),rgba(6,17,21,.9));border-radius:4px}
+.stat-card small{display:block;color:#9db4b9;font:10px 'IBM Plex Mono',monospace;text-transform:uppercase;letter-spacing:.7px}
+.stat-card strong{display:block;margin-top:10px;color:#9cebd9;font:600 30px 'Barlow Condensed',sans-serif}
+.record-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}
+.status-pill{font:10px 'IBM Plex Mono',monospace;padding:7px 10px;border:1px solid #a87835;border-radius:30px;color:#f1c887;white-space:nowrap}
+.status-pill.reviewed{border-color:#3a987b;color:#91e2c6;background:#0d342b}
+.review-check{display:flex;align-items:center;gap:8px;color:#b9d5d5;font:11px 'Manrope',sans-serif;text-transform:none;letter-spacing:0}
+.review-check input{width:17px;height:17px;accent-color:#45c8a5}
+.review-meta{color:#8ed0bb;font:10px 'IBM Plex Mono',monospace}
+.photo-grid{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.photo-grid a{display:block;width:112px;height:112px;border:1px solid #36545b;border-radius:4px;overflow:hidden}
+.photo-grid img{width:100%;height:100%;object-fit:cover}
+.table-wrap{overflow:auto;border:1px solid rgba(106,160,167,.24);border-radius:4px}
+table{width:100%;border-collapse:collapse;min-width:720px;font:11px 'IBM Plex Mono',monospace}
+th,td{padding:12px 14px;text-align:left;border-bottom:1px solid rgba(106,160,167,.18)}
+th{color:#8ee4d2;background:#0b2025;text-transform:uppercase;font-size:9px;letter-spacing:.8px}
+td{color:#b8cacc}
+tr:last-child td{border-bottom:0}
+@media(max-width:1000px){.stats-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:700px){.stats-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.record-head{display:block}.status-pill{display:inline-block;margin-top:8px}.photo-grid a{width:88px;height:88px}}
