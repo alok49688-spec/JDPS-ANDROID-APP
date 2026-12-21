@@ -731,9 +731,19 @@ private boolean navigatingBack = false;
         body.setPadding(dp(18), dp(22), dp(18), dp(26));
         TextView welcome = text("Teacher Dashboard", 23, DARK, true);
         body.addView(welcome);
-        TextView subtitle = text("Choose what you need to manage today.", 12, MUTED, false);
-        subtitle.setPadding(0, dp(5), 0, dp(18));
+        TextView subtitle = text("Welcome, " + (staffDisplayName.isEmpty() ? "Teacher" : staffDisplayName) + ". Choose what you need to manage today.", 12, MUTED, false);
+        subtitle.setPadding(0, dp(5), 0, dp(8));
         body.addView(subtitle);
+        if (staffSubjects != null && staffSubjects.length() > 0) {
+            StringBuilder assigned = new StringBuilder("Assigned subjects: ");
+            for (int i = 0; i < staffSubjects.length(); i++) {
+                if (i > 0) assigned.append(", ");
+                assigned.append(staffSubjects.optString(i));
+            }
+            TextView subjectLine = text(assigned.toString(), 11, GREEN, true);
+            subjectLine.setPadding(0, 0, 0, dp(12));
+            body.addView(subjectLine);
+        }
 
         LinearLayout services = row();
         dashboardTile(services, "📚", "Homework Review", "Review student submissions", () -> loadHomeworkSubmissions());
@@ -1339,17 +1349,67 @@ private boolean navigatingBack = false;
     }
 
     private void adminPage() {
-        sectionTitle("Student Records", "View submitted registration details");
+        sectionTitle("Admin Dashboard", "Live school activity and homework overview");
+        LinearLayout stats = row();
+        statCard(stats, "Teachers", "—");
+        statCard(stats, "Scheduled", "—");
+        body.addView(stats);
+        LinearLayout hwStats = row();
+        statCard(hwStats, "Submitted", "—");
+        statCard(hwStats, "Reviewed", "—");
+        statCard(hwStats, "Pending", "—");
+        body.addView(hwStats);
+        TextView logsTitle = text("Recent teacher activity", 16, DARK, true);
+        logsTitle.setPadding(0, dp(16), 0, dp(6)); body.addView(logsTitle);
+        TextView logs = text("Loading activity...", 12, MUTED, false);
+        body.addView(logs);
+        Button refresh = button("Refresh dashboard");
+        LinearLayout.LayoutParams refreshLp = lp(-1, 48); refreshLp.topMargin = dp(12); body.addView(refresh, refreshLp);
+        refresh.setOnClickListener(v -> loadAdminSummary(stats, hwStats, logs));
         Button records = button("Refresh registered students");
-        body.addView(records, lp(-1, 50));
+        LinearLayout.LayoutParams recordsLp = lp(-1, 48); recordsLp.topMargin = dp(10); body.addView(records, recordsLp);
         records.setOnClickListener(v -> showRecords());
         Button homework = button("View submitted homework");
-        LinearLayout.LayoutParams hwLp = lp(-1, 50); hwLp.topMargin = dp(10); body.addView(homework, hwLp);
+        LinearLayout.LayoutParams hwLp = lp(-1, 48); hwLp.topMargin = dp(10); body.addView(homework, hwLp);
         homework.setOnClickListener(v -> loadHomeworkSubmissions());
-        Button logout = button("Logout");
-        LinearLayout.LayoutParams lp = lp(-1, 48); lp.topMargin = dp(10);
-        body.addView(logout, lp);
-        logout.setOnClickListener(v -> showPublicHome());
+        loadAdminSummary(stats, hwStats, logs);
+    }
+
+    private void loadAdminSummary(LinearLayout stats, LinearLayout hwStats, TextView logsView) {
+        logsView.setText("Loading activity...");
+        new Thread(() -> {
+            try {
+                JSONObject request = new JSONObject();
+                request.put("action", "adminSummary");
+                request.put("key", SHEETS_API_KEY);
+                request.put("sessionToken", getSharedPreferences(PREF, 0).getString("staff_session_token", staffSessionToken));
+                JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, request.toString()));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Could not load dashboard"));
+                JSONArray logs = result.optJSONArray("loginLogs");
+                StringBuilder summary = new StringBuilder();
+                if (logs != null && logs.length() > 0) {
+                    for (int i = 0; i < Math.min(logs.length(), 12); i++) {
+                        JSONObject item = logs.optJSONObject(i); if (item == null) continue;
+                        summary.append(item.optString("name", item.optString("loginId")))
+                            .append(" • ").append(item.optString("status"))
+                            .append(" • ").append(item.optString("loginAt")).append("\n");
+                    }
+                } else summary.append("No teacher activity recorded yet.");
+                String activity = summary.toString();
+                runOnUiThread(() -> {
+                    stats.removeAllViews();
+                    statCard(stats, "Teachers", String.valueOf(result.optInt("teachers")));
+                    statCard(stats, "Scheduled", String.valueOf(result.optInt("scheduledClasses")));
+                    hwStats.removeAllViews();
+                    statCard(hwStats, "Submitted", String.valueOf(result.optInt("submitted")));
+                    statCard(hwStats, "Reviewed", String.valueOf(result.optInt("reviewed")));
+                    statCard(hwStats, "Pending", String.valueOf(result.optInt("pendingReview")));
+                    logsView.setText(activity);
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> logsView.setText("Dashboard unavailable: " + ex.getMessage()));
+            }
+        }).start();
     }
 
     private void statCard(LinearLayout parent, String label, String value) {
