@@ -8,7 +8,11 @@ import android.net.Uri;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import android.graphics.drawable.GradientDrawable;\nimport android.graphics.drawable.BitmapDrawable;\nimport android.graphics.drawable.ColorDrawable;\nimport android.graphics.drawable.LayerDrawable;\nimport android.graphics.drawable.Drawable;
+import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.BitmapDrawable;
+import android.graphics.drawable.ColorDrawable;
+import android.graphics.drawable.LayerDrawable;
+import android.graphics.drawable.Drawable;
 import androidx.core.content.FileProvider;
 import java.io.*;
 import java.net.*;
@@ -503,7 +507,9 @@ private boolean navigatingBack = false;
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
-        if (color == DARK) color = Color.rgb(248, 248, 248);\n        else if (color == MUTED) color = Color.rgb(190, 193, 197);\n        t.setTextColor(color);
+        if (color == DARK) color = Color.rgb(248, 248, 248);
+        else if (color == MUTED) color = Color.rgb(190, 193, 197);
+        t.setTextColor(color);
         if (bold) t.setTypeface(null, 1);
         t.setIncludeFontPadding(true);
         return t;
@@ -940,7 +946,10 @@ private boolean navigatingBack = false;
         Button topBack = button("← Back"); panel.addView(topBack, lp(110, 42));
         topBack.setOnClickListener(v -> onBackPressed());
         panel.addView(text("Choose Payment Method", 22, DARK, true));
-        panel.addView(text("Registration Fee: ₹500\\nPayee: " + payee + "\\nUPI ID: " + upiId + "\\nPayment number: 7079091036", 14, DARK, true));
+        panel.addView(text("Registration Fee: ₹500\
+Payee: " + payee + "\
+UPI ID: " + upiId + "\
+Payment number: 7079091036", 14, DARK, true));
         panel.addView(text("Choose your preferred UPI app. The amount will be prefilled.", 12, MUTED, false));
         String[] labels = {"🟢  Google Pay", "🔵  PhonePe", "🔷  Paytm"};
         for (String label : labels) {
@@ -1022,7 +1031,8 @@ private boolean navigatingBack = false;
     private ArrayList<String> wrap(String value, Paint p, int width) {
         ArrayList<String> out = new ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String paragraph : value.split("\\n", -1)) {
+        for (String paragraph : value.split("\
+", -1)) {
             String[] words = paragraph.split("\\s+");
             for (String word : words) {
                 if (word.isEmpty()) continue;
@@ -1072,7 +1082,10 @@ private boolean navigatingBack = false;
         LinearLayout.LayoutParams p = lp(-1, 52); p.topMargin = dp(12);
         body.addView(share, p);
         share.setOnClickListener(v -> {
-            String msg = "Dear Parents,\nPlease find the latest notice from Junior Delhi Public School.\nRegards,\nJDPS";
+            String msg = "Dear Parents,
+Please find the latest notice from Junior Delhi Public School.
+Regards,
+JDPS";
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, msg);
             startActivity(Intent.createChooser(i, "Share using WhatsApp or another app"));
@@ -1434,7 +1447,8 @@ private boolean navigatingBack = false;
                         JSONObject item = logs.optJSONObject(i); if (item == null) continue;
                         summary.append(item.optString("name", item.optString("loginId")))
                             .append(" • ").append(item.optString("status"))
-                            .append(" • ").append(item.optString("loginAt")).append("\n");
+                            .append(" • ").append(item.optString("loginAt")).append("
+");
                     }
                 } else summary.append("No teacher activity recorded yet.");
                 String activity = summary.toString();
@@ -1667,8 +1681,10 @@ private boolean navigatingBack = false;
             body.addView(card, cardLp);
             card.addView(text(o.optString("student", "Student"), 16, DARK, true));
             card.addView(text(o.optString("class") + " • DOB: " + o.optString("dob"), 12, MUTED, false));
-            card.addView(text("Father: " + o.optString("father") + "\\nMother: " + o.optString("mother"), 12, DARK, false));
-            card.addView(text("Mobile: " + o.optString("mobile") + "\\nAddress: " + o.optString("address"), 12, MUTED, false));
+            card.addView(text("Father: " + o.optString("father") + "\
+Mother: " + o.optString("mother"), 12, DARK, false));
+            card.addView(text("Mobile: " + o.optString("mobile") + "\
+Address: " + o.optString("address"), 12, MUTED, false));
             card.addView(text("Registration ID: " + o.optString("registrationId"), 10, MUTED, false));
         }
     }
@@ -1732,7 +1748,8 @@ private boolean navigatingBack = false;
         b.setTextSize(14);
         b.setAllCaps(false);
         b.setTypeface(null, 1);
-        b.setBackground(shape(GREEN, 16));\n        b.setElevation(dp(3));
+        b.setBackground(shape(GREEN, 16));
+        b.setElevation(dp(3));
         b.setPadding(dp(12), 0, dp(12), 0);
         return b;
     }
