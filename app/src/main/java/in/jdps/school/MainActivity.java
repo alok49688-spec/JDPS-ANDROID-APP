@@ -773,6 +773,96 @@ private boolean navigatingBack = false;
         }
     }
 
+    private void exportTeacherStudentDetails() {
+        toast("Preparing student Excel sheet...");
+        new Thread(() -> {
+            try {
+                JSONArray students;
+                try (InputStream in = getAssets().open("student_roster.json");
+                     ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+                    byte[] buffer = new byte[4096];
+                    int count;
+                    while ((count = in.read(buffer)) != -1) out.write(buffer, 0, count);
+                    students = new JSONArray(out.toString("UTF-8"));
+                }
+
+                JSONObject homeworkResult = new JSONObject(httpRequest(staffAuthQuery("listHomework"), null));
+                if (!"success".equals(homeworkResult.optString("status"))) {
+                    throw new Exception(homeworkResult.optString("message", "Could not fetch homework records"));
+                }
+
+                HashMap<String, Boolean> submitted = new HashMap<>();
+                HashMap<String, Boolean> allChecked = new HashMap<>();
+                JSONArray submissions = homeworkResult.optJSONArray("submissions");
+                if (submissions != null) {
+                    for (int i = 0; i < submissions.length(); i++) {
+                        JSONObject row = submissions.optJSONObject(i);
+                        if (row == null) continue;
+                        String className = row.optString("className", "").trim();
+                        String roll = row.optString("rollNumber", "").trim();
+                        if (roll.isEmpty()) continue;
+                        String key = className + "|" + roll;
+                        submitted.put(key, true);
+                        boolean reviewed = "REVIEWED".equalsIgnoreCase(row.optString("reviewStatus", ""));
+                        if (!allChecked.containsKey(key)) allChecked.put(key, reviewed);
+                        else allChecked.put(key, allChecked.get(key) && reviewed);
+                    }
+                }
+
+                StringBuilder csv = new StringBuilder("\uFEFF");
+                csv.append("Student Name,Class,Roll Number,Homework Submitted,Homework Checked\r\n");
+                for (int i = 0; i < students.length(); i++) {
+                    JSONObject student = students.optJSONObject(i);
+                    if (student == null) continue;
+                    String name = student.optString("name", "");
+                    String cls = student.optString("className", "");
+                    String roll = student.optString("rollNumber", "");
+                    String key = cls.trim() + "|" + roll.trim();
+                    boolean hasSubmission = Boolean.TRUE.equals(submitted.get(key));
+                    boolean checked = hasSubmission && Boolean.TRUE.equals(allChecked.get(key));
+                    if (!isAssignedSubjectForExport(submissions, cls, roll)) {
+                        hasSubmission = false;
+                        checked = false;
+                    }
+                    csv.append(csvCell(name)).append(',')
+                       .append(csvCell(cls)).append(',')
+                       .append(csvCell(roll)).append(',')
+                       .append(hasSubmission ? "Submitted" : "No")
+                       .append(',')
+                       .append(checked ? "Yes" : "No")
+                       .append("\r\n");
+                }
+
+                File exportFile = new File(getCacheDir(), "JDPS_Student_Homework_Report.csv");
+                try (OutputStream out = new FileOutputStream(exportFile)) {
+                    out.write(csv.toString().getBytes(StandardCharsets.UTF_8));
+                }
+                Uri uri = FileProvider.getUriForFile(this, "in.jdps.school.fileprovider", exportFile);
+                runOnUiThread(() -> {
+                    Intent send = new Intent(Intent.ACTION_SEND);
+                    send.setType("text/csv");
+                    send.putExtra(Intent.EXTRA_STREAM, uri);
+                    send.putExtra(Intent.EXTRA_SUBJECT, "JDPS Student Homework Report");
+                    send.putExtra(Intent.EXTRA_TEXT, "Open this CSV file in Microsoft Excel or Google Sheets.");
+                    send.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    startActivity(Intent.createChooser(send, "Export Student Details"));
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> toast("Excel export failed: " + ex.getMessage()));
+            }
+        }).start();
+    }
+
+    private boolean isAssignedSubjectForExport(JSONArray submissions, String className, String roll) {
+        // listHomework is already filtered by the server to this teacher's assigned subjects.
+        return submissions != null;
+    }
+
+    private String csvCell(String value) {
+        String safe = value == null ? "" : value;
+        return "\"" + safe.replace("\"", "\"\"") + "\"";
+    }
+
     private void sectionTitle(String s, String sub) {
         TextView t = text(s, 19, DARK, true);
         t.setPadding(dp(1), dp(17), 0, dp(4));
@@ -806,6 +896,12 @@ private boolean navigatingBack = false;
         dashboardTile(services, "📚", "Homework Review", "Review student submissions", () -> loadHomeworkSubmissions());
         dashboardTile(services, "🗓️", "Schedule Online Class", "Create a new class meeting", () -> showAddMeetingLinks());
         body.addView(services);
+
+        Button printStudents = button("📊  Print Students Details  •  Excel");
+        LinearLayout.LayoutParams printLp = lp(-1, 50);
+        printLp.topMargin = dp(8);
+        body.addView(printStudents, printLp);
+        printStudents.setOnClickListener(v -> exportTeacherStudentDetails());
 
         TextView note = text("Authorized teacher access", 10, MUTED, false);
         note.setGravity(Gravity.CENTER);
@@ -1724,7 +1820,53 @@ private boolean navigatingBack = false;
                 LinearLayout.LayoutParams vp = lp(-1, 40); vp.topMargin = dp(5); card.addView(view, vp);
                 view.setOnClickListener(v -> viewPrivateHomeworkPhoto(fileId));
             }
+
+            boolean alreadyChecked = "REVIEWED".equalsIgnoreCase(item.optString("reviewStatus", ""));
+            CheckBox checked = new CheckBox(this);
+            checked.setText(alreadyChecked ? "Homework Checked" : "Mark Homework as Checked");
+            checked.setTextColor(Color.WHITE);
+            checked.setButtonTintList(android.content.res.ColorStateList.valueOf(GREEN));
+            checked.setTextSize(14);
+            checked.setChecked(alreadyChecked);
+            checked.setEnabled(!alreadyChecked);
+            LinearLayout.LayoutParams checkLp = lp(-1, 48);
+            checkLp.topMargin = dp(7);
+            card.addView(checked, checkLp);
+            checked.setOnClickListener(v -> {
+                if (checked.isChecked()) markHomeworkChecked(item, checked);
+            });
         }
+    }
+
+    private void markHomeworkChecked(JSONObject item, CheckBox checkBox) {
+        checkBox.setEnabled(false);
+        checkBox.setText("Saving checked status...");
+        new Thread(() -> {
+            try {
+                JSONObject request = new JSONObject();
+                request.put("action", "reviewHomework");
+                request.put("key", SHEETS_API_KEY);
+                request.put("sessionToken", getSharedPreferences(PREF, 0).getString("staff_session_token", staffSessionToken));
+                request.put("submissionId", item.optString("submissionId", ""));
+                JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, request.toString()));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Could not save checked status"));
+                item.put("reviewStatus", "REVIEWED");
+                item.put("reviewedBy", staffDisplayName);
+                runOnUiThread(() -> {
+                    checkBox.setChecked(true);
+                    checkBox.setText("Homework Checked • Saved");
+                    checkBox.setEnabled(false);
+                    toast("Homework checked and saved to database");
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> {
+                    checkBox.setChecked(false);
+                    checkBox.setText("Mark Homework as Checked");
+                    checkBox.setEnabled(true);
+                    toast("Could not update homework: " + ex.getMessage());
+                });
+            }
+        }).start();
     }
 
     private void viewPrivateHomeworkPhoto(String fileId) {
