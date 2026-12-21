@@ -946,10 +946,7 @@ private boolean navigatingBack = false;
         Button topBack = button("← Back"); panel.addView(topBack, lp(110, 42));
         topBack.setOnClickListener(v -> onBackPressed());
         panel.addView(text("Choose Payment Method", 22, DARK, true));
-        panel.addView(text("Registration Fee: ₹500\
-Payee: " + payee + "\
-UPI ID: " + upiId + "\
-Payment number: 7079091036", 14, DARK, true));
+        panel.addView(text("Registration Fee: ₹500\nPayee: " + payee + "\nUPI ID: " + upiId + "\nPayment number: 7079091036", 14, DARK, true));
         panel.addView(text("Choose your preferred UPI app. The amount will be prefilled.", 12, MUTED, false));
         String[] labels = {"🟢  Google Pay", "🔵  PhonePe", "🔷  Paytm"};
         for (String label : labels) {
@@ -1031,8 +1028,7 @@ Payment number: 7079091036", 14, DARK, true));
     private ArrayList<String> wrap(String value, Paint p, int width) {
         ArrayList<String> out = new ArrayList<>();
         StringBuilder line = new StringBuilder();
-        for (String paragraph : value.split("\
-", -1)) {
+        for (String paragraph : value.split("\\n", -1)) {
             String[] words = paragraph.split("\\s+");
             for (String word : words) {
                 if (word.isEmpty()) continue;
@@ -1082,10 +1078,7 @@ Payment number: 7079091036", 14, DARK, true));
         LinearLayout.LayoutParams p = lp(-1, 52); p.topMargin = dp(12);
         body.addView(share, p);
         share.setOnClickListener(v -> {
-            String msg = "Dear Parents,
-Please find the latest notice from Junior Delhi Public School.
-Regards,
-JDPS";
+            String msg = "Dear Parents,\nPlease find the latest notice from Junior Delhi Public School.\nRegards,\nJDPS";
             Intent i = new Intent(Intent.ACTION_SEND);
             i.setType("text/plain"); i.putExtra(Intent.EXTRA_TEXT, msg);
             startActivity(Intent.createChooser(i, "Share using WhatsApp or another app"));
@@ -1447,8 +1440,7 @@ JDPS";
                         JSONObject item = logs.optJSONObject(i); if (item == null) continue;
                         summary.append(item.optString("name", item.optString("loginId")))
                             .append(" • ").append(item.optString("status"))
-                            .append(" • ").append(item.optString("loginAt")).append("
-");
+                            .append(" • ").append(item.optString("loginAt")).append("\n");
                     }
                 } else summary.append("No teacher activity recorded yet.");
                 String activity = summary.toString();
@@ -1681,10 +1673,8 @@ JDPS";
             body.addView(card, cardLp);
             card.addView(text(o.optString("student", "Student"), 16, DARK, true));
             card.addView(text(o.optString("class") + " • DOB: " + o.optString("dob"), 12, MUTED, false));
-            card.addView(text("Father: " + o.optString("father") + "\
-Mother: " + o.optString("mother"), 12, DARK, false));
-            card.addView(text("Mobile: " + o.optString("mobile") + "\
-Address: " + o.optString("address"), 12, MUTED, false));
+            card.addView(text("Father: " + o.optString("father") + "\nMother: " + o.optString("mother"), 12, DARK, false));
+            card.addView(text("Mobile: " + o.optString("mobile") + "\nAddress: " + o.optString("address"), 12, MUTED, false));
             card.addView(text("Registration ID: " + o.optString("registrationId"), 10, MUTED, false));
         }
     }
