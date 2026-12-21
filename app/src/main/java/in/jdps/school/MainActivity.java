@@ -1461,7 +1461,7 @@ private boolean navigatingBack = false;
         link.setInputType(URI_INPUT_TYPE);
         form.addView(link, lp(-1, 54));
 
-        new AlertDialog.Builder(this).setTitle("Schedule Online Class")
+        AlertDialog scheduleDialog = new AlertDialog.Builder(this).setTitle("Schedule Online Class")
             .setView(form)
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save Class", (d, w) -> {
@@ -1482,7 +1482,9 @@ private boolean navigatingBack = false;
                     return;
                 }
                 saveOnlineMeeting(cls.getSelectedItem().toString(), subjectText, dateText, timeText, meetingUrl);
-            }).show();
+            }).create();
+        styleDialogFields(form);
+        showStyledDialog(scheduleDialog);
     }
 
     private static final int URI_INPUT_TYPE = 17;
@@ -1594,6 +1596,29 @@ private boolean navigatingBack = false;
         p.setMargins(dp(4), dp(4), dp(4), dp(4));
         parent.addView(card, p);
         card.setOnClickListener(v -> action.run());
+    }
+
+    private void styleDialogFields(View view) {
+        if (view instanceof EditText) {
+            EditText edit = (EditText) view;
+            edit.setTextColor(Color.WHITE);
+            edit.setHintTextColor(Color.rgb(170,177,185));
+            edit.setBackgroundTintList(android.content.res.ColorStateList.valueOf(Color.rgb(93,205,190)));
+        } else if (view instanceof TextView) {
+            ((TextView) view).setTextColor(Color.WHITE);
+        } else if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) styleDialogFields(group.getChildAt(i));
+        }
+    }
+
+    private void showStyledDialog(AlertDialog dialog) {
+        dialog.setOnShowListener(v -> {
+            if (dialog.getWindow() != null) dialog.getWindow().setBackgroundDrawable(new ColorDrawable(Color.rgb(39,43,49)));
+            dialog.getButton(AlertDialog.BUTTON_POSITIVE).setTextColor(Color.rgb(255,177,92));
+            dialog.getButton(AlertDialog.BUTTON_NEGATIVE).setTextColor(Color.rgb(93,205,190));
+        });
+        dialog.show();
     }
 
     private String formatLoginTimestamp(String raw) {
