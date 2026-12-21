@@ -692,6 +692,7 @@ private boolean navigatingBack = false;
             case "staff": staffPage(); break;
             case "parents": parentsPage(); break;
             case "admin": adminPage(); break;
+            case "adminActivity": adminActivityPage(); break;
             case "online": showOnlineClasses(); break;
             case "homeworkClass": homeworkClassPickerPage(); break;
             case "homeworkSubject": homeworkSubjectPickerPage(); break;
@@ -1408,7 +1409,25 @@ private boolean navigatingBack = false;
     }
 
     private void adminPage() {
-        sectionTitle("Admin Dashboard", "Live school activity and homework overview");
+        body.setPadding(dp(16), dp(14), dp(16), dp(26));
+
+        LinearLayout welcomeCard = column();
+        welcomeCard.setPadding(dp(18), dp(18), dp(18), dp(18));
+        welcomeCard.setBackground(outline(Color.rgb(52,54,56), 22, Color.argb(90,255,121,46)));
+        TextView eyebrow = text("JDPS • SCHOOL ADMINISTRATION", 10, GREEN, true);
+        welcomeCard.addView(eyebrow);
+        TextView heading = text("Admin Dashboard", 25, Color.WHITE, true);
+        heading.setPadding(0, dp(7), 0, dp(3));
+        welcomeCard.addView(heading);
+        welcomeCard.addView(text("Welcome back, Administrator. Manage your school from one place.", 12, MUTED, false));
+        LinearLayout.LayoutParams welcomeLp = lp(-1, -2);
+        welcomeLp.bottomMargin = dp(16);
+        body.addView(welcomeCard, welcomeLp);
+
+        TextView overview = text("OVERVIEW", 11, MUTED, true);
+        overview.setPadding(dp(2), dp(2), 0, dp(7));
+        body.addView(overview);
+
         LinearLayout stats = row();
         statCard(stats, "Teachers", "—");
         statCard(stats, "Scheduled", "—");
@@ -1418,20 +1437,73 @@ private boolean navigatingBack = false;
         statCard(hwStats, "Reviewed", "—");
         statCard(hwStats, "Pending", "—");
         body.addView(hwStats);
-        TextView logsTitle = text("Recent teacher activity", 16, DARK, true);
-        logsTitle.setPadding(0, dp(16), 0, dp(6)); body.addView(logsTitle);
-        TextView logs = text("Loading activity...", 12, MUTED, false);
-        body.addView(logs);
-        Button refresh = button("Refresh dashboard");
-        LinearLayout.LayoutParams refreshLp = lp(-1, 48); refreshLp.topMargin = dp(12); body.addView(refresh, refreshLp);
+
+        TextView modules = text("MANAGEMENT", 11, MUTED, true);
+        modules.setPadding(dp(2), dp(18), 0, dp(8));
+        body.addView(modules);
+
+        LinearLayout firstRow = row();
+        adminActionCard(firstRow, "♙", "Students", "View registrations & records", () -> showRecords());
+        adminActionCard(firstRow, "▣", "Homework", "Review class submissions", () -> loadHomeworkSubmissions());
+        body.addView(firstRow);
+
+        LinearLayout secondRow = row();
+        adminActionCard(secondRow, "▤", "Online Classes", "Manage class links", () -> showShell("online"));
+        adminActionCard(secondRow, "◷", "Activity Logs", "Recent staff login activity", () -> showAdminActivity());
+        body.addView(secondRow);
+
+        TextView note = text("Registration fee verification remains separate from regular school-fee management.", 11, MUTED, false);
+        note.setPadding(dp(3), dp(14), dp(3), dp(8));
+        body.addView(note);
+
+        TextView activityTitle = text("RECENT ACTIVITY", 11, MUTED, true);
+        activityTitle.setPadding(dp(2), dp(14), 0, dp(7));
+        body.addView(activityTitle);
+        TextView logs = text("Loading activity…", 12, Color.WHITE, false);
+        logs.setPadding(dp(14), dp(13), dp(14), dp(13));
+        logs.setBackground(outline(Color.rgb(52,54,56), 16, LINE));
+        body.addView(logs, lp(-1, -2));
+
+        Button refresh = button("↻  Refresh dashboard");
+        LinearLayout.LayoutParams refreshLp = lp(-1, 48);
+        refreshLp.topMargin = dp(14);
+        body.addView(refresh, refreshLp);
         refresh.setOnClickListener(v -> loadAdminSummary(stats, hwStats, logs));
-        Button records = button("Refresh registered students");
-        LinearLayout.LayoutParams recordsLp = lp(-1, 48); recordsLp.topMargin = dp(10); body.addView(records, recordsLp);
-        records.setOnClickListener(v -> showRecords());
-        Button homework = button("View submitted homework");
-        LinearLayout.LayoutParams hwLp = lp(-1, 48); hwLp.topMargin = dp(10); body.addView(homework, hwLp);
-        homework.setOnClickListener(v -> loadHomeworkSubmissions());
         loadAdminSummary(stats, hwStats, logs);
+    }
+
+    private void adminActionCard(LinearLayout parent, String glyph, String title, String subtitle, Runnable action) {
+        LinearLayout card = column();
+        card.setGravity(Gravity.CENTER_VERTICAL);
+        card.setPadding(dp(14), dp(15), dp(12), dp(14));
+        card.setBackground(outline(Color.rgb(52,54,56), 19, LINE));
+        TextView icon = text(glyph, 25, GREEN, true);
+        icon.setGravity(Gravity.CENTER);
+        icon.setBackground(shape(Color.argb(42,255,121,46), 13));
+        card.addView(icon, lp(46, 42));
+        TextView name = text(title, 14, Color.WHITE, true);
+        name.setPadding(0, dp(10), 0, dp(3));
+        card.addView(name);
+        card.addView(text(subtitle, 10, MUTED, false));
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(132), 1);
+        p.setMargins(dp(4), dp(4), dp(4), dp(4));
+        parent.addView(card, p);
+        card.setOnClickListener(v -> action.run());
+    }
+
+    private void showAdminActivity() {
+        showShell("adminActivity");
+    }
+
+    private void adminActivityPage() {
+        sectionTitle("Activity Logs", "Recent teacher login and account activity");
+        TextView logs = text("Loading activity…", 12, Color.WHITE, false);
+        logs.setPadding(dp(14), dp(14), dp(14), dp(14));
+        logs.setBackground(outline(Color.rgb(52,54,56), 16, LINE));
+        body.addView(logs, lp(-1, -2));
+        LinearLayout unusedStats = row();
+        LinearLayout unusedHomework = row();
+        loadAdminSummary(unusedStats, unusedHomework, logs);
     }
 
     private void loadAdminSummary(LinearLayout stats, LinearLayout hwStats, TextView logsView) {
