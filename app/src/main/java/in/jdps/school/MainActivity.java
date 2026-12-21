@@ -19,7 +19,7 @@ import org.json.*;
 
 public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
-    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbx43R-m6BVaD3-w3ay9s9Ur5yAV577tP3Ak4BT9-2WNf2j_Xti2uGTFx2n9Ztdj_Xt5/exec";
+    private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxG1q05hE0v4dr26QriCw_4KjUtjDS4Vffk6TpOQgBXaA4_CeJTBYY4Nv8MbsLrSzTH/exec";
     private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
     private static final int GREEN = Color.rgb(13, 76, 45);
     private static final int DARK = Color.rgb(25, 45, 34);
@@ -41,6 +41,10 @@ private boolean navigatingBack = false;
     private String staffRole = "teacher";
     private String staffPassword = "";
     private boolean staffSession = false;
+    private String staffSessionToken = "";
+    private String staffLoginId = "";
+    private String staffDisplayName = "";
+    private JSONArray staffSubjects = new JSONArray();
     private String pendingPaymentStudent = "";
     private String pendingPaymentMobile = "";
     @Override public void onCreate(Bundle state) {
@@ -235,31 +239,71 @@ private boolean navigatingBack = false;
     }
 
     private void requestTeacherAccess() {
-        EditText password = new EditText(this); password.setSingleLine(true);
-        password.setHint("Teacher password"); password.setInputType(129);
-        new AlertDialog.Builder(this).setTitle("Teacher Login").setView(password)
+        LinearLayout form = column();
+        form.setPadding(dp(8), dp(6), dp(8), dp(2));
+        EditText loginId = new EditText(this);
+        loginId.setSingleLine(true); loginId.setHint("Login ID");
+        form.addView(loginId, lp(-1, 52));
+        EditText password = new EditText(this);
+        password.setSingleLine(true); password.setHint("Password"); password.setInputType(129);
+        form.addView(password, lp(-1, 52));
+        new AlertDialog.Builder(this).setTitle("Teacher Login").setView(form)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Login", (d, w) -> {
-                if ("ALOK29".equals(password.getText().toString())) {
-                    staffRole = "teacher"; staffPassword = password.getText().toString(); staffSession = true;
-                    getSharedPreferences(PREF, 0).edit().putString("staff_role", staffRole).putString("staff_password", staffPassword).apply();
-                    showShell("home");
-                } else toast("Incorrect teacher password");
-            }).show();
+            .setPositiveButton("Login", (d, w) -> authenticateStaff(loginId.getText().toString().trim(), password.getText().toString(), false))
+            .show();
     }
 
     private void requestAdminAccess() {
-        EditText password = new EditText(this); password.setSingleLine(true);
-        password.setHint("Admin password"); password.setInputType(129);
-        new AlertDialog.Builder(this).setTitle("Admin Panel").setView(password)
+        LinearLayout form = column();
+        form.setPadding(dp(8), dp(6), dp(8), dp(2));
+        EditText loginId = new EditText(this);
+        loginId.setSingleLine(true); loginId.setHint("Admin Login ID");
+        form.addView(loginId, lp(-1, 52));
+        EditText password = new EditText(this);
+        password.setSingleLine(true); password.setHint("Password"); password.setInputType(129);
+        form.addView(password, lp(-1, 52));
+        new AlertDialog.Builder(this).setTitle("Admin Login").setView(form)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Continue", (d, w) -> {
-                if ("ADMIN29".equals(password.getText().toString())) {
-                    staffRole = "admin"; staffPassword = password.getText().toString(); staffSession = true;
-                    getSharedPreferences(PREF, 0).edit().putString("staff_role", staffRole).putString("staff_password", staffPassword).apply();
-                    showShell("admin");
-                } else toast("Incorrect admin password");
-            }).show();
+            .setPositiveButton("Login", (d, w) -> authenticateStaff(loginId.getText().toString().trim(), password.getText().toString(), true))
+            .show();
+    }
+
+    private void authenticateStaff(String loginId, String password, boolean adminRequested) {
+        if (loginId.isEmpty() || password.isEmpty()) { toast("Enter Login ID and password"); return; }
+        final ProgressDialog progress = ProgressDialog.show(this, "Signing in", "Verifying your account...", true, false);
+        new Thread(() -> {
+            try {
+                JSONObject payload = new JSONObject();
+                payload.put("action", "webLogin");
+                payload.put("key", SHEETS_API_KEY);
+                payload.put("loginId", loginId);
+                payload.put("password", password);
+                JSONObject result = new JSONObject(httpRequest(SHEETS_API_URL, payload.toString()));
+                if (!"success".equals(result.optString("status")))
+                    throw new Exception(result.optString("message", "Login failed"));
+                JSONObject staff = result.optJSONObject("staff");
+                if (staff == null) throw new Exception("Invalid staff response");
+                String role = staff.optString("role", "teacher");
+                if (adminRequested && !"admin".equalsIgnoreCase(role))
+                    throw new Exception("This account does not have admin access");
+                String token = result.optString("token", "");
+                if (token.isEmpty()) throw new Exception("Server did not return a session token");
+                runOnUiThread(() -> {
+                    progress.dismiss();
+                    staffRole = role; staffPassword = password; staffSessionToken = token;
+                    staffLoginId = loginId; staffDisplayName = staff.optString("name", loginId);
+                    staffSubjects = staff.optJSONArray("subjects") == null ? new JSONArray() : staff.optJSONArray("subjects");
+                    staffSession = true;
+                    getSharedPreferences(PREF, 0).edit()
+                        .putString("staff_role", staffRole).putString("staff_password", staffPassword)
+                        .putString("staff_session_token", staffSessionToken).putString("staff_login_id", staffLoginId)
+                        .putString("staff_display_name", staffDisplayName).putString("staff_subjects", staffSubjects.toString()).apply();
+                    showShell("admin".equalsIgnoreCase(role) ? "admin" : "home");
+                });
+            } catch (Exception ex) {
+                runOnUiThread(() -> { progress.dismiss(); toast("Login failed: " + ex.getMessage()); });
+            }
+        }).start();
     }
 
     private void studentHomeworkPage() {
@@ -555,7 +599,7 @@ private boolean navigatingBack = false;
         titles.addView(text("Junior Delhi Public School", 15, DARK, true));
         titles.addView(text("LALGANJ  •  VAISHALI, BIHAR", 9, MUTED, true));
         header.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView badge = text("STAFF", 9, GREEN, true);
+        TextView badge = text("admin".equalsIgnoreCase(staffRole) ? "ADMIN" : "STAFF", 9, GREEN, true);
         badge.setGravity(Gravity.CENTER);
         badge.setBackground(shape(SOFT_GREEN, 18));
         header.addView(badge, lp(48, 30));
@@ -587,7 +631,9 @@ private boolean navigatingBack = false;
         logout.setOnClickListener(v -> {
             pageHistory.clear();
             staffPassword = "";
+            staffSessionToken = ""; staffLoginId = ""; staffDisplayName = ""; staffSubjects = new JSONArray();
             staffSession = false;
+            getSharedPreferences(PREF, 0).edit().remove("staff_password").remove("staff_session_token").remove("staff_login_id").remove("staff_display_name").remove("staff_subjects").apply();
             currentPage = "public";
             showPublicHome();
         });
@@ -1321,12 +1367,10 @@ private boolean navigatingBack = false;
     }
 
     private String staffAuthQuery(String action) throws Exception {
-        String role = getSharedPreferences(PREF, 0).getString("staff_role", "teacher");
-        String password = getSharedPreferences(PREF, 0).getString("staff_password", "");
+        String token = getSharedPreferences(PREF, 0).getString("staff_session_token", staffSessionToken);
         return SHEETS_API_URL + "?action=" + URLEncoder.encode(action, "UTF-8") +
             "&key=" + URLEncoder.encode(SHEETS_API_KEY, "UTF-8") +
-            "&role=" + URLEncoder.encode(role, "UTF-8") +
-            "&staffPassword=" + URLEncoder.encode(password, "UTF-8");
+            "&sessionToken=" + URLEncoder.encode(token, "UTF-8");
     }
 
     private void loadHomeworkSubmissions() {
