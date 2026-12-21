@@ -1267,7 +1267,7 @@ private boolean navigatingBack = false;
 
         Spinner subject = new Spinner(this);
         ArrayList<String> allowedSubjects = new ArrayList<>();
-        if ("admin".equalsIgnoreCase(staffRole) || staffSubjects == null || staffSubjects.length() == 0) {
+        if ("admin".equalsIgnoreCase(staffRole)) {
             allowedSubjects.addAll(Arrays.asList("English", "Hindi", "Mathematics", "Science", "Social Studies", "Computer"));
         } else {
             for (int i = 0; i < staffSubjects.length(); i++) {
