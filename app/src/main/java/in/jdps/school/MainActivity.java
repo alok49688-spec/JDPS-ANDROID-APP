@@ -1553,7 +1553,7 @@ private boolean navigatingBack = false;
         body.addView(firstRow);
 
         LinearLayout secondRow = row();
-        adminActionCard(secondRow, "▤", "Online Classes", "Manage class links", () -> showShell("online"));
+        adminActionCard(secondRow, "▤", "Online Classes", "View scheduled class details", () -> showAdminOnlineClasses());
         adminActionCard(secondRow, "◷", "Activity Logs", "Recent staff login activity", () -> showAdminActivity());
         body.addView(secondRow);
 
@@ -1628,7 +1628,7 @@ private boolean navigatingBack = false;
                         JSONObject item = logs.optJSONObject(i); if (item == null) continue;
                         summary.append(item.optString("name", item.optString("loginId")))
                             .append(" • ").append(item.optString("status"))
-                            .append(" • ").append(item.optString("loginAt")).append("\n");
+                            .append(" • ").append(formatLoginTimestamp(item.optString("loginAt"))).append("\n");
                     }
                 } else summary.append("No teacher activity recorded yet.");
                 String activity = summary.toString();
