@@ -26,14 +26,14 @@ public class MainActivity extends Activity {
     private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxG1q05hE0v4dr26QriCw_4KjUtjDS4Vffk6TpOQgBXaA4_CeJTBYY4Nv8MbsLrSzTH/exec";
     private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
     // JDPS premium dark-glass visual system
-    private static final int GREEN = Color.rgb(255, 121, 46); // primary orange
+    private static final int GREEN = Color.rgb(255, 121, 46); // #FF792E accent orange
     private static final int DARK = Color.rgb(248, 248, 248);
-    private static final int DEEP = Color.rgb(18, 19, 21);
-    private static final int YELLOW = Color.rgb(255, 164, 75);
-    private static final int BG = Color.rgb(20, 21, 23);
+    private static final int DEEP = Color.rgb(23, 25, 28); // #17191C
+    private static final int YELLOW = Color.rgb(255, 121, 46); // orange accent
+    private static final int BG = Color.rgb(23, 25, 28); // #17191C
     private static final int MUTED = Color.rgb(190, 193, 197);
     private static final int LINE = Color.argb(58, 255, 255, 255);
-    private static final int SOFT_GREEN = Color.argb(48, 255, 121, 46);
+    private static final int SOFT_GREEN = Color.argb(38, 255, 121, 46);
     private LinearLayout root, body;
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
@@ -54,8 +54,8 @@ private boolean navigatingBack = false;
     private String pendingPaymentMobile = "";
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(16, 17, 19));
-        getWindow().setNavigationBarColor(Color.rgb(16, 17, 19));
+        getWindow().setStatusBarColor(Color.rgb(23, 25, 28));
+        getWindow().setNavigationBarColor(Color.rgb(23, 25, 28));
         if (Build.VERSION.SDK_INT >= 21) {
             getWindow().getDecorView().setSystemUiVisibility(0);
         }
@@ -141,16 +141,17 @@ private boolean navigatingBack = false;
         LinearLayout hero = column();
         hero.setGravity(Gravity.CENTER);
         hero.setPadding(dp(12), dp(12), dp(12), dp(12));
-        hero.setBackground(shape(Color.WHITE, 24));
+        hero.setBackground(outline(Color.WHITE, 24, LINE));
         ImageView campus = new ImageView(this);
         try (InputStream in = getAssets().open("jdps_campus.jpg")) {
             campus.setImageBitmap(BitmapFactory.decodeStream(in));
         } catch (Exception ignored) {}
-        campus.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        campus.setBackground(shape(Color.rgb(230,239,250), 18));
+        campus.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        campus.setAdjustViewBounds(true);
+        campus.setBackground(shape(Color.rgb(52,54,56), 18));
         campus.setClipToOutline(true);
-        hero.addView(campus, lp(-1, 174));
-        TextView welcome = text("Welcome to JDPS!", 23, Color.rgb(8, 75, 42), true);
+        hero.addView(campus, lp(-1, -2));
+        TextView welcome = text("Welcome to JDPS!", 23, GREEN, true);
         welcome.setPadding(0, dp(12), 0, dp(2));
         hero.addView(welcome);
         hero.addView(text("Learn • Play • Grow • Shine", 12, MUTED, true));
@@ -464,27 +465,17 @@ private boolean navigatingBack = false;
         }).start();
     }
 
-    // Reuse the school's own campus photograph as the only app backdrop.
+    // App-wide background is charcoal. Campus photo is shown only in the home hero.
     private Drawable schoolBackdrop() {
-        try (InputStream in = getAssets().open("jdps_campus.jpg")) {
-            Bitmap bitmap = BitmapFactory.decodeStream(in);
-            BitmapDrawable photo = new BitmapDrawable(getResources(), bitmap);
-            photo.setGravity(Gravity.FILL);
-            return new LayerDrawable(new Drawable[]{
-                photo,
-                new ColorDrawable(Color.argb(198, 10, 12, 15))
-            });
-        } catch (Exception ignored) {
-            return new ColorDrawable(BG);
-        }
+        return new ColorDrawable(BG);
     }
 
     private void applySchoolBackdrop(View view) {
-        view.setBackground(schoolBackdrop());
+        view.setBackgroundColor(BG);
     }
 
     private GradientDrawable shape(int color, int radius) {
-        int glass = color == Color.WHITE ? Color.argb( thirtyAlpha(), 238, 241, 245)
+        int glass = color == Color.WHITE ? Color.argb(210, 52, 54, 56)
             : color;
         GradientDrawable d = new GradientDrawable();
         d.setColor(glass);
@@ -495,9 +486,9 @@ private boolean navigatingBack = false;
     private int thirtyAlpha() { return 30; }
 
     private GradientDrawable outline(int color, int radius, int strokeColor) {
-        int glass = color == Color.WHITE ? Color.argb( thirtyAlpha(), 238, 241, 245) : color;
+        int glass = color == Color.WHITE ? Color.argb(210, 52, 54, 56) : color;
         GradientDrawable d = shape(glass, radius);
-        d.setStroke(dp(1), Color.argb(72, 255, 255, 255));
+        d.setStroke(dp(1), Color.argb(42, 255, 255, 255));
         return d;
     }
 
@@ -822,7 +813,7 @@ private boolean navigatingBack = false;
     }
 
     private void cardText(String s) {
-        TextView t = text(s, 14, Color.rgb(54, 64, 56), false);
+        TextView t = text(s, 14, DARK, false);
         t.setPadding(dp(17), dp(16), dp(17), dp(16));
         t.setBackground(outline(Color.WHITE, 18, LINE));
         t.setLineSpacing(dp(3), 1.05f);
