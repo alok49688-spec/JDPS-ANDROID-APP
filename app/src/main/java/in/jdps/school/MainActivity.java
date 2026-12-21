@@ -179,14 +179,14 @@ private boolean navigatingBack = false;
 
         LinearLayout developer = row();
         developer.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
-        ImageView akLogo = new ImageView(this);
-        try (InputStream in = getAssets().open("ak_shukla_logo.png")) {
-            akLogo.setImageBitmap(BitmapFactory.decodeStream(in));
-        } catch (Exception ignored) {}
-        akLogo.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        LinearLayout.LayoutParams logoLp = lp(42, 42);
-        logoLp.rightMargin = dp(2);
-        developer.addView(akLogo, logoLp);
+        TextView designedBy = text("Designed by", 10, MUTED, false);
+        designedBy.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        designedBy.setPadding(0, 0, dp(5), 0);
+        developer.addView(designedBy);
+        TextView designerName = text("Alok Shukla", 19, DARK, false);
+        designerName.setTypeface(android.graphics.Typeface.create("cursive", android.graphics.Typeface.NORMAL));
+        designerName.setGravity(Gravity.RIGHT | Gravity.CENTER_VERTICAL);
+        developer.addView(designerName);
         LinearLayout.LayoutParams developerLp = lp(-1, -2);
         developerLp.topMargin = dp(2);
         page.addView(developer, developerLp);
@@ -262,16 +262,36 @@ private boolean navigatingBack = false;
     private void requestAdminAccess() {
         LinearLayout form = column();
         form.setPadding(dp(8), dp(6), dp(8), dp(2));
-        EditText loginId = new EditText(this);
-        loginId.setSingleLine(true); loginId.setHint("Admin Login ID");
-        form.addView(loginId, lp(-1, 52));
         EditText password = new EditText(this);
-        password.setSingleLine(true); password.setHint("Password"); password.setInputType(129);
+        password.setSingleLine(true);
+        password.setHint("Enter Admin Password");
+        password.setInputType(129);
         form.addView(password, lp(-1, 52));
-        new AlertDialog.Builder(this).setTitle("Admin Login").setView(form)
+        new AlertDialog.Builder(this).setTitle("Admin Access").setView(form)
             .setNegativeButton("Cancel", null)
-            .setPositiveButton("Login", (d, w) -> authenticateStaff(loginId.getText().toString().trim(), password.getText().toString(), true))
-            .show();
+            .setPositiveButton("Open Admin", (d, w) -> {
+                String entered = password.getText().toString();
+                if (!"ADMIN29".equals(entered)) {
+                    password.setError("Incorrect admin password");
+                    return;
+                }
+                hideKeyboard(password);
+                staffRole = "admin";
+                staffPassword = "ADMIN29";
+                staffLoginId = "admin";
+                staffDisplayName = "Administrator";
+                staffSessionToken = "ADMIN29";
+                staffSubjects = new JSONArray();
+                staffSession = true;
+                getSharedPreferences(PREF, 0).edit()
+                    .putString("staff_role", staffRole)
+                    .putString("staff_password", staffPassword)
+                    .putString("staff_session_token", staffSessionToken)
+                    .putString("staff_login_id", staffLoginId)
+                    .putString("staff_display_name", staffDisplayName)
+                    .putString("staff_subjects", "[]").apply();
+                showShell("admin");
+            }).show();
     }
 
     private void authenticateStaff(String loginId, String password, boolean adminRequested) {
