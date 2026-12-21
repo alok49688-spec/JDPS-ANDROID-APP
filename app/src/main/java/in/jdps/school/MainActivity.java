@@ -21,14 +21,14 @@ public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
     private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxG1q05hE0v4dr26QriCw_4KjUtjDS4Vffk6TpOQgBXaA4_CeJTBYY4Nv8MbsLrSzTH/exec";
     private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
-    private static final int GREEN = Color.rgb(13, 76, 45);
-    private static final int DARK = Color.rgb(25, 45, 34);
-    private static final int DEEP = Color.rgb(8, 55, 32);
-    private static final int YELLOW = Color.rgb(212, 170, 65);
-    private static final int BG = Color.rgb(250, 248, 239);
+    private static final int GREEN = Color.rgb(18, 91, 65);
+    private static final int DARK = Color.rgb(19, 42, 37);
+    private static final int DEEP = Color.rgb(8, 48, 39);
+    private static final int YELLOW = Color.rgb(239, 190, 58);
+    private static final int BG = Color.rgb(242, 247, 243);
     private static final int MUTED = Color.rgb(107, 114, 128);
-    private static final int LINE = Color.rgb(226, 216, 190);
-    private static final int SOFT_GREEN = Color.rgb(235, 242, 233);
+    private static final int LINE = Color.rgb(211, 226, 216);
+    private static final int SOFT_GREEN = Color.rgb(225, 241, 232);
     private LinearLayout root, body;
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
@@ -111,7 +111,7 @@ private boolean navigatingBack = false;
         pageHistory.clear();
         LinearLayout page = column();
         page.setPadding(dp(18), dp(18), dp(18), dp(10));
-        page.setBackgroundColor(Color.rgb(250, 248, 239));
+        page.setBackgroundColor(BG);
 
         LinearLayout top = row();
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -205,7 +205,7 @@ private boolean navigatingBack = false;
     private void publicTile(LinearLayout parent, String icon, String title, String desc, Runnable action) {
         LinearLayout card = column(); card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(14), dp(15), dp(12), dp(15));
-        card.setBackground(outline(Color.WHITE, 20, Color.rgb(222, 234, 247)));
+        card.setBackground(outline(Color.WHITE, 20, LINE));
         card.addView(text(icon, 31, DARK, true));
         TextView heading = text(title, 14, DARK, true); heading.setPadding(0, dp(8), 0, dp(3)); card.addView(heading);
         card.addView(text(desc, 10, MUTED, false));
@@ -760,7 +760,7 @@ private boolean navigatingBack = false;
         LinearLayout card = column();
         card.setGravity(Gravity.CENTER_VERTICAL);
         card.setPadding(dp(14), dp(14), dp(12), dp(14));
-        card.setBackground(outline(Color.WHITE, 20, Color.rgb(222, 234, 247)));
+        card.setBackground(outline(Color.WHITE, 20, LINE));
         TextView icon = text(glyph, 29, DARK, true);
         card.addView(icon);
         TextView title = text(heading, 14, DARK, true);
@@ -776,7 +776,7 @@ private boolean navigatingBack = false;
     private void tile(LinearLayout parent, String heading, String sub, String glyph, Runnable action) {
         LinearLayout c = column();
         c.setPadding(dp(17), dp(17), dp(15), dp(16));
-        c.setBackground(outline(Color.WHITE, 18, LINE));
+        c.setBackground(outline(Color.WHITE, 20, LINE));
         c.setElevation(dp(1));
         TextView ic = text(glyph, 27, GREEN, true);
         c.addView(ic);
@@ -1215,7 +1215,7 @@ private boolean navigatingBack = false;
             count++;
             LinearLayout card = column();
             card.setPadding(dp(14), dp(13), dp(14), dp(13));
-            card.setBackground(outline(Color.WHITE, 16, LINE));
+            card.setBackground(outline(Color.WHITE, 20, LINE));
             LinearLayout.LayoutParams cp = lp(-1, -2);
             cp.bottomMargin = dp(9);
             page.addView(card, cp);
@@ -1265,8 +1265,21 @@ private boolean navigatingBack = false;
         form.addView(text("Class", 12, MUTED, true));
         form.addView(cls, lp(-1, 48));
 
-        EditText subject = new EditText(this);
-        subject.setHint("Subject (e.g. Mathematics)");
+        Spinner subject = new Spinner(this);
+        ArrayList<String> allowedSubjects = new ArrayList<>();
+        if ("admin".equalsIgnoreCase(staffRole) || staffSubjects == null || staffSubjects.length() == 0) {
+            allowedSubjects.addAll(Arrays.asList("English", "Hindi", "Mathematics", "Science", "Social Studies", "Computer"));
+        } else {
+            for (int i = 0; i < staffSubjects.length(); i++) {
+                String assigned = staffSubjects.optString(i, "").trim();
+                if (!assigned.isEmpty() && !allowedSubjects.contains(assigned)) allowedSubjects.add(assigned);
+            }
+        }
+        if (allowedSubjects.isEmpty()) allowedSubjects.add("No subject assigned");
+        ArrayAdapter<String> subjectAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, allowedSubjects);
+        subjectAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        subject.setAdapter(subjectAdapter);
+        form.addView(text("Assigned subject", 12, MUTED, true));
         form.addView(subject, lp(-1, 50));
 
         EditText date = new EditText(this);
@@ -1305,8 +1318,12 @@ private boolean navigatingBack = false;
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Save Class", (d, w) -> {
                 String meetingUrl = link.getText().toString().trim();
-                String subjectText = subject.getText().toString().trim();
+                String subjectText = subject.getSelectedItem() == null ? "" : subject.getSelectedItem().toString().trim();
                 String dateText = date.getText().toString().trim();
+                if (!"admin".equalsIgnoreCase(staffRole) && !isAssignedSubject(subjectText)) {
+                    toast("You can schedule only your assigned subject.");
+                    return;
+                }
                 String timeText = time.getText().toString().trim();
                 if (subjectText.isEmpty() || dateText.isEmpty() || timeText.isEmpty()) {
                     toast("Enter subject, date and time");
@@ -1426,6 +1443,15 @@ private boolean navigatingBack = false;
         parent.addView(c, p);
     }
 
+    private boolean isAssignedSubject(String subject) {
+        if ("admin".equalsIgnoreCase(staffRole)) return true;
+        if (staffSubjects == null) return false;
+        for (int i = 0; i < staffSubjects.length(); i++) {
+            if (subject.equalsIgnoreCase(staffSubjects.optString(i, "").trim())) return true;
+        }
+        return false;
+    }
+
     private String staffAuthQuery(String action) throws Exception {
         String token = getSharedPreferences(PREF, 0).getString("staff_session_token", staffSessionToken);
         return SHEETS_API_URL + "?action=" + URLEncoder.encode(action, "UTF-8") +
@@ -1462,16 +1488,20 @@ private boolean navigatingBack = false;
 
     private void homeworkSubjectPickerPage() {
         sectionTitle(selectedReviewClass + " — Select Subject", "Choose a subject to see submitted homework.");
-        String[][] subjects = {
+        String[][] allSubjects = {
             {"📘", "English"}, {"📕", "Hindi"},
             {"➗", "Mathematics"}, {"🔬", "Science"},
             {"🌍", "Social Studies"}, {"💻", "Computer"}
         };
-        for (int i = 0; i < subjects.length; i += 2) {
+        ArrayList<String[]> subjects = new ArrayList<>();
+        for (String[] item : allSubjects) {
+            if ("admin".equalsIgnoreCase(staffRole) || isAssignedSubject(item[1])) subjects.add(item);
+        }
+        for (int i = 0; i < subjects.size(); i += 2) {
             LinearLayout line = row();
             for (int j = i; j < Math.min(i + 2, subjects.length); j++) {
-                final String subjectName = subjects[j][1];
-                dashboardTile(line, subjects[j][0], subjectName, "View submissions", () -> {
+                final String subjectName = subjects.get(j)[1];
+                dashboardTile(line, subjects.get(j)[0], subjectName, "View submissions", () -> {
                     selectedReviewSubject = subjectName;
                     showShell("homeworkResults");
                     fetchHomeworkForSelection();
@@ -1491,6 +1521,11 @@ private boolean navigatingBack = false;
     }
 
     private void fetchHomeworkForSelection() {
+        if (!isAssignedSubject(selectedReviewSubject)) {
+            toast("You are not assigned to review this subject.");
+            showShell("homeworkSubject");
+            return;
+        }
         new Thread(() -> {
             try {
                 JSONObject result = new JSONObject(httpRequest(staffAuthQuery("listHomework"), null));
@@ -1531,7 +1566,7 @@ private boolean navigatingBack = false;
         for (int i = 0; i < rows.length(); i++) {
             JSONObject item = rows.optJSONObject(i); if (item == null) continue;
             LinearLayout card = column(); card.setPadding(dp(14), dp(12), dp(14), dp(12));
-            card.setBackground(outline(Color.WHITE, 16, LINE));
+            card.setBackground(outline(Color.WHITE, 20, LINE));
             LinearLayout.LayoutParams cp = lp(-1, -2); cp.bottomMargin = dp(9); body.addView(card, cp);
             card.addView(text("Roll No. " + item.optString("rollNumber", "—") + " • " + item.optString("student") + " • " + item.optString("className"), 15, DARK, true));
             card.addView(text(item.optString("subject") + " • " + item.optString("homeworkDate"), 12, MUTED, false));
