@@ -8,7 +8,7 @@ import android.net.Uri;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
-import android.graphics.drawable.GradientDrawable;
+import android.graphics.drawable.GradientDrawable;\nimport android.graphics.drawable.BitmapDrawable;\nimport android.graphics.drawable.ColorDrawable;\nimport android.graphics.drawable.LayerDrawable;\nimport android.graphics.drawable.Drawable;
 import androidx.core.content.FileProvider;
 import java.io.*;
 import java.net.*;
@@ -21,14 +21,15 @@ public class MainActivity extends Activity {
     private static final String PREF = "jdps_store";
     private static final String SHEETS_API_URL = "https://script.google.com/macros/s/AKfycbxG1q05hE0v4dr26QriCw_4KjUtjDS4Vffk6TpOQgBXaA4_CeJTBYY4Nv8MbsLrSzTH/exec";
     private static final String SHEETS_API_KEY = "JDPS_STAFF_2026_SECURE_KEY";
-    private static final int GREEN = Color.rgb(18, 91, 65);
-    private static final int DARK = Color.rgb(19, 42, 37);
-    private static final int DEEP = Color.rgb(8, 48, 39);
-    private static final int YELLOW = Color.rgb(239, 190, 58);
-    private static final int BG = Color.rgb(242, 247, 243);
-    private static final int MUTED = Color.rgb(107, 114, 128);
-    private static final int LINE = Color.rgb(211, 226, 216);
-    private static final int SOFT_GREEN = Color.rgb(225, 241, 232);
+    // JDPS premium dark-glass visual system
+    private static final int GREEN = Color.rgb(255, 121, 46); // primary orange
+    private static final int DARK = Color.rgb(248, 248, 248);
+    private static final int DEEP = Color.rgb(18, 19, 21);
+    private static final int YELLOW = Color.rgb(255, 164, 75);
+    private static final int BG = Color.rgb(20, 21, 23);
+    private static final int MUTED = Color.rgb(190, 193, 197);
+    private static final int LINE = Color.argb(58, 255, 255, 255);
+    private static final int SOFT_GREEN = Color.argb(48, 255, 121, 46);
     private LinearLayout root, body;
     private String currentPage = "home";
 private final ArrayDeque<String> pageHistory = new ArrayDeque<>();
@@ -49,10 +50,10 @@ private boolean navigatingBack = false;
     private String pendingPaymentMobile = "";
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setStatusBarColor(Color.rgb(8, 55, 32));
-        getWindow().setNavigationBarColor(Color.rgb(250, 248, 239));
+        getWindow().setStatusBarColor(Color.rgb(16, 17, 19));
+        getWindow().setNavigationBarColor(Color.rgb(16, 17, 19));
         if (Build.VERSION.SDK_INT >= 21) {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR);
+            getWindow().getDecorView().setSystemUiVisibility(0);
         }
         showPublicHome();
     }
@@ -111,7 +112,7 @@ private boolean navigatingBack = false;
         pageHistory.clear();
         LinearLayout page = column();
         page.setPadding(dp(18), dp(18), dp(18), dp(10));
-        page.setBackgroundColor(BG);
+        applySchoolBackdrop(page);
 
         LinearLayout top = row();
         top.setGravity(Gravity.CENTER_VERTICAL);
@@ -219,7 +220,7 @@ private boolean navigatingBack = false;
         currentPage = "students";
         LinearLayout page = column();
         page.setPadding(dp(18), dp(22), dp(18), dp(24));
-        page.setBackgroundColor(BG);
+        applySchoolBackdrop(page);
 
         Button back = button("← Back");
         page.addView(back, lp(110, 42));
@@ -459,16 +460,40 @@ private boolean navigatingBack = false;
         }).start();
     }
 
+    // Reuse the school's own campus photograph as the only app backdrop.
+    private Drawable schoolBackdrop() {
+        try (InputStream in = getAssets().open("jdps_campus.jpg")) {
+            Bitmap bitmap = BitmapFactory.decodeStream(in);
+            BitmapDrawable photo = new BitmapDrawable(getResources(), bitmap);
+            photo.setGravity(Gravity.FILL);
+            return new LayerDrawable(new Drawable[]{
+                photo,
+                new ColorDrawable(Color.argb(198, 10, 12, 15))
+            });
+        } catch (Exception ignored) {
+            return new ColorDrawable(BG);
+        }
+    }
+
+    private void applySchoolBackdrop(View view) {
+        view.setBackground(schoolBackdrop());
+    }
+
     private GradientDrawable shape(int color, int radius) {
+        int glass = color == Color.WHITE ? Color.argb( thirtyAlpha(), 238, 241, 245)
+            : color;
         GradientDrawable d = new GradientDrawable();
-        d.setColor(color);
+        d.setColor(glass);
         d.setCornerRadius(dp(radius));
         return d;
     }
 
+    private int thirtyAlpha() { return 30; }
+
     private GradientDrawable outline(int color, int radius, int strokeColor) {
-        GradientDrawable d = shape(color, radius);
-        d.setStroke(dp(1), strokeColor);
+        int glass = color == Color.WHITE ? Color.argb( thirtyAlpha(), 238, 241, 245) : color;
+        GradientDrawable d = shape(glass, radius);
+        d.setStroke(dp(1), Color.argb(72, 255, 255, 255));
         return d;
     }
 
@@ -478,7 +503,7 @@ private boolean navigatingBack = false;
         TextView t = new TextView(this);
         t.setText(s);
         t.setTextSize(size);
-        t.setTextColor(color);
+        if (color == DARK) color = Color.rgb(248, 248, 248);\n        else if (color == MUTED) color = Color.rgb(190, 193, 197);\n        t.setTextColor(color);
         if (bold) t.setTypeface(null, 1);
         t.setIncludeFontPadding(true);
         return t;
@@ -585,11 +610,11 @@ private boolean navigatingBack = false;
         if (!navigatingBack && currentPage != null && !page.equals(currentPage)) pageHistory.push(currentPage);
         currentPage = page;
         root = column();
-        root.setBackgroundColor(BG);
+        applySchoolBackdrop(root);
 
         LinearLayout header = row();
         header.setPadding(dp(18), dp(12), dp(18), dp(12));
-        header.setBackgroundColor(Color.WHITE);
+        header.setBackground(shape(Color.argb(36, 245, 247, 250), 0));
         Button backTop = button("←");
         backTop.setTextSize(22);
         header.addView(backTop, lp(46, 42));
@@ -1707,7 +1732,7 @@ private boolean navigatingBack = false;
         b.setTextSize(14);
         b.setAllCaps(false);
         b.setTypeface(null, 1);
-        b.setBackground(shape(GREEN, 14));
+        b.setBackground(shape(GREEN, 16));\n        b.setElevation(dp(3));
         b.setPadding(dp(12), 0, dp(12), 0);
         return b;
     }
