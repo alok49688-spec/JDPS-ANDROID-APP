@@ -1560,10 +1560,19 @@ private boolean navigatingBack = false;
     private boolean isAssignedSubject(String subject) {
         if ("admin".equalsIgnoreCase(staffRole)) return true;
         if (staffSubjects == null) return false;
+        String requested = normalizeSubjectName(subject);
         for (int i = 0; i < staffSubjects.length(); i++) {
-            if (subject.equalsIgnoreCase(staffSubjects.optString(i, "").trim())) return true;
+            if (requested.equals(normalizeSubjectName(staffSubjects.optString(i, "")))) return true;
         }
         return false;
+    }
+
+    private String normalizeSubjectName(String subject) {
+        String value = subject == null ? "" : subject.trim().toLowerCase(Locale.US);
+        if (value.equals("sst") || value.equals("social science") || value.equals("social studies")) {
+            return "social studies";
+        }
+        return value;
     }
 
     private String staffAuthQuery(String action) throws Exception {
@@ -1605,7 +1614,7 @@ private boolean navigatingBack = false;
         String[][] allSubjects = {
             {"📘", "English"}, {"📕", "Hindi"},
             {"➗", "Mathematics"}, {"🔬", "Science"},
-            {"🌍", "Social Studies"}, {"💻", "Computer"}
+            {"🌍", "SST"}, {"💻", "Computer"}
         };
         ArrayList<String[]> subjects = new ArrayList<>();
         for (String[] item : allSubjects) {
@@ -1616,7 +1625,7 @@ private boolean navigatingBack = false;
             for (int j = i; j < Math.min(i + 2, subjects.size()); j++) {
                 final String subjectName = subjects.get(j)[1];
                 dashboardTile(line, subjects.get(j)[0], subjectName, "View submissions", () -> {
-                    selectedReviewSubject = subjectName;
+                    selectedReviewSubject = "SST".equalsIgnoreCase(subjectName) ? "Social Studies" : subjectName;
                     showShell("homeworkResults");
                     fetchHomeworkForSelection();
                 });
