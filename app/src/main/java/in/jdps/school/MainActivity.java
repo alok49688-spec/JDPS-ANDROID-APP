@@ -271,26 +271,14 @@ private boolean navigatingBack = false;
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Open Admin", (d, w) -> {
                 String entered = password.getText().toString();
-                if (!"ADMIN29".equals(entered)) {
-                    password.setError("Incorrect admin password");
+                if (entered.trim().isEmpty()) {
+                    password.setError("Enter admin password");
                     return;
                 }
                 hideKeyboard(password);
-                staffRole = "admin";
-                staffPassword = "ADMIN29";
-                staffLoginId = "admin";
-                staffDisplayName = "Administrator";
-                staffSessionToken = "ADMIN29";
-                staffSubjects = new JSONArray();
-                staffSession = true;
-                getSharedPreferences(PREF, 0).edit()
-                    .putString("staff_role", staffRole)
-                    .putString("staff_password", staffPassword)
-                    .putString("staff_session_token", staffSessionToken)
-                    .putString("staff_login_id", staffLoginId)
-                    .putString("staff_display_name", staffDisplayName)
-                    .putString("staff_subjects", "[]").apply();
-                showShell("admin");
+                // Password-only UI; the backend verifies the hidden admin account
+                // and returns a real session token used by all admin API requests.
+                authenticateStaff("admin", entered, true);
             }).show();
     }
 
@@ -1762,7 +1750,8 @@ private boolean navigatingBack = false;
         toast("Loading registered students...");
         new Thread(() -> {
             try {
-                String url = SHEETS_API_URL + "?action=list&key=" + URLEncoder.encode(SHEETS_API_KEY, "UTF-8");
+                String url = SHEETS_API_URL + "?action=list&key=" + URLEncoder.encode(SHEETS_API_KEY, "UTF-8")
+                    + "&sessionToken=" + URLEncoder.encode(getSharedPreferences(PREF, 0).getString("staff_session_token", staffSessionToken), "UTF-8");
                 JSONObject result = new JSONObject(httpRequest(url, null));
                 if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message"));
                 JSONArray records = result.optJSONArray("records");
