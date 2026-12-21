@@ -1596,6 +1596,61 @@ private boolean navigatingBack = false;
         card.setOnClickListener(v -> action.run());
     }
 
+    private String formatLoginTimestamp(String raw) {
+        if (raw == null || raw.trim().isEmpty()) return "Time unavailable";
+        String value = raw.trim();
+        String[] patterns = {"yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", "yyyy-MM-dd'T'HH:mm:ss'Z'", "yyyy-MM-dd'T'HH:mm:ss.SSSXXX", "yyyy-MM-dd'T'HH:mm:ssXXX", "yyyy-MM-dd HH:mm:ss", "M/d/yyyy H:mm:ss", "M/d/yyyy h:mm:ss a"};
+        for (String pattern : patterns) {
+            try {
+                SimpleDateFormat input = new SimpleDateFormat(pattern, Locale.US);
+                if (pattern.endsWith("'Z'")) input.setTimeZone(TimeZone.getTimeZone("UTC"));
+                Date parsed = input.parse(value);
+                if (parsed != null) return new SimpleDateFormat("dd MMM yyyy, hh:mm a", Locale.getDefault()).format(parsed);
+            } catch (Exception ignored) {}
+        }
+        return value;
+    }
+
+    private void showAdminOnlineClasses() {
+        LinearLayout page = column(); page.setBackgroundColor(BG); page.setPadding(dp(18), dp(20), dp(18), dp(24));
+        if (!navigatingBack && !"adminOnline".equals(currentPage)) pageHistory.push(currentPage);
+        currentPage = "adminOnline";
+        Button back = button("← Back"); page.addView(back, lp(110, 42)); back.setOnClickListener(v -> onBackPressed());
+        page.addView(text("Online Class Schedule", 23, DARK, true));
+        page.addView(text("Admin viewer • Scheduled class details only", 12, MUTED, false));
+        LinearLayout list = column(); LinearLayout.LayoutParams listLp = lp(-1, -2); listLp.topMargin = dp(16); page.addView(list, listLp);
+        setContentView(page); list.addView(text("Loading scheduled classes…", 13, MUTED, false));
+        new Thread(() -> {
+            try {
+                JSONObject result = new JSONObject(httpRequest(staffAuthQuery("listMeetings"), null));
+                if (!"success".equals(result.optString("status"))) throw new Exception(result.optString("message", "Unable to load schedule"));
+                JSONArray meetings = result.optJSONArray("meetings"); if (meetings == null) meetings = new JSONArray();
+                JSONArray finalMeetings = meetings; runOnUiThread(() -> renderAdminOnlineClasses(list, finalMeetings));
+            } catch (Exception ex) { runOnUiThread(() -> { list.removeAllViews(); list.addView(text("Schedule unavailable: " + ex.getMessage(), 13, MUTED, false)); }); }
+        }).start();
+    }
+
+    private void renderAdminOnlineClasses(LinearLayout list, JSONArray meetings) {
+        list.removeAllViews();
+        if (meetings.length() == 0) { list.addView(text("No online classes have been scheduled.", 14, MUTED, false)); return; }
+        for (int i = 0; i < ONLINE_CLASS_NAMES.length; i++) {
+            String cls = ONLINE_CLASS_NAMES[i]; ArrayList<JSONObject> matches = new ArrayList<>();
+            for (int j = 0; j < meetings.length(); j++) { JSONObject m = meetings.optJSONObject(j); if (m != null && cls.equalsIgnoreCase(m.optString("className"))) matches.add(m); }
+            if (matches.isEmpty()) continue;
+            LinearLayout card = column(); card.setPadding(dp(15), dp(13), dp(15), dp(13)); card.setBackground(outline(Color.rgb(39,43,49), 17, LINE));
+            LinearLayout.LayoutParams cp = lp(-1, -2); cp.bottomMargin = dp(9); list.addView(card, cp);
+            card.addView(text(cls + " • " + matches.size() + " scheduled", 16, Color.WHITE, true));
+            for (JSONObject m : matches) {
+                LinearLayout detail = column(); detail.setPadding(dp(11), dp(10), dp(10), dp(10)); detail.setBackground(shape(Color.rgb(48,53,60), 12));
+                LinearLayout.LayoutParams dpv = lp(-1, -2); dpv.topMargin = dp(8); card.addView(detail, dpv);
+                detail.addView(text(m.optString("subject", "Subject"), 14, Color.rgb(93,205,190), true));
+                detail.addView(text("Date: " + m.optString("date", "—"), 12, Color.WHITE, false));
+                detail.addView(text("Time: " + m.optString("time", "—"), 12, Color.WHITE, false));
+                detail.addView(text("Meeting link: " + m.optString("meetingUrl", "—"), 11, MUTED, false));
+            }
+        }
+    }
+
     private void showAdminActivity() {
         showShell("adminActivity");
     }
