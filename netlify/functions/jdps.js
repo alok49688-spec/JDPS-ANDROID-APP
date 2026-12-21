@@ -1,5 +1,5 @@
 exports.handler = async (event) => {
-  const endpoint = process.env.JDPS_APPS_SCRIPT_URL;
+  const endpoint = process.env.JDPS_APPS_SCRIPT_URL || "https://script.google.com/macros/s/AKfycbxG1q05hE0v4dr26QriCw_4KjUtjDS4Vffk6TpOQgBXaA4_CeJTBYY4Nv8MbsLrSzTH/exec";
   const key = process.env.JDPS_API_KEY;
   const headers = { "Content-Type": "application/json", "Cache-Control": "no-store" };
   if (!endpoint || !key) return { statusCode: 503, headers, body: JSON.stringify({ status: "error", message: "Portal backend is not configured. Set the required Netlify environment variables." }) };
