@@ -155,11 +155,10 @@ private boolean navigatingBack = false;
 
         LinearLayout first = row();
         publicTile(first, "👩‍🏫", "Teacher Login", "Homework review & class schedule", () -> requestTeacherAccess());
-        publicTile(first, "🎥", "Online Class", "Join your class meeting", () -> showOnlineClasses());
+        publicTile(first, "🎓", "Students", "Online classes & homework submission", () -> showStudentHub());
         page.addView(first);
 
         LinearLayout second = row();
-        publicTile(second, "📸", "Submit Homework", "Send your notebook pages", () -> studentHomeworkPage());
         publicTile(second, "📝", "Student Registration", "Register a new student", () -> showShell("admission"));
         page.addView(second);
 
@@ -209,6 +208,30 @@ private boolean navigatingBack = false;
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(150), 1);
         p.setMargins(dp(4), dp(5), dp(4), dp(5)); parent.addView(card, p);
         card.setOnClickListener(v -> action.run());
+    }
+
+    private void showStudentHub() {
+        if (!"students".equals(currentPage)) pageHistory.push(currentPage);
+        currentPage = "students";
+        LinearLayout page = column();
+        page.setPadding(dp(18), dp(22), dp(18), dp(24));
+        page.setBackgroundColor(BG);
+
+        Button back = button("← Back");
+        page.addView(back, lp(110, 42));
+        back.setOnClickListener(v -> onBackPressed());
+
+        page.addView(text("Student Corner", 24, DARK, true));
+        TextView subtitle = text("Choose what you want to do.", 13, MUTED, false);
+        subtitle.setPadding(0, dp(5), 0, dp(16));
+        page.addView(subtitle);
+
+        LinearLayout options = row();
+        publicTile(options, "📸", "Submit Homework", "Upload notebook photos", () -> studentHomeworkPage());
+        publicTile(options, "🎥", "Online Classes", "View and join your class", () -> showOnlineClasses());
+        page.addView(options);
+
+        setContentView(page);
     }
 
     private void requestTeacherAccess() {
