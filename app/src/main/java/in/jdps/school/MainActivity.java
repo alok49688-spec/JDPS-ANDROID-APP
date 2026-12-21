@@ -332,6 +332,32 @@ private boolean navigatingBack = false;
         }).start();
     }
 
+    private ArrayAdapter<String> themedSpinnerAdapter(String[] values) {
+        return themedSpinnerAdapter(Arrays.asList(values));
+    }
+
+    private ArrayAdapter<String> themedSpinnerAdapter(List<String> values) {
+        ArrayAdapter<String> adapter = new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, values) {
+            @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                TextView item = (TextView) super.getView(position, convertView, parent);
+                item.setTextColor(Color.WHITE);
+                item.setTextSize(15);
+                item.setPadding(dp(14), dp(8), dp(10), dp(8));
+                return item;
+            }
+            @Override public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
+                TextView item = (TextView) super.getDropDownView(position, convertView, parent);
+                item.setTextColor(Color.WHITE);
+                item.setTextSize(15);
+                item.setPadding(dp(16), dp(12), dp(12), dp(12));
+                item.setBackgroundColor(Color.rgb(52,54,56));
+                return item;
+            }
+        };
+        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
+        return adapter;
+    }
+
     private void studentHomeworkPage() {
         if (!"studentHomework".equals(currentPage)) pageHistory.push(currentPage);
         currentPage = "studentHomework";
@@ -342,7 +368,7 @@ private boolean navigatingBack = false;
         page.addView(text("Select your class and roll number. Your name will appear automatically.", 13, MUTED, false));
         Spinner cls = new Spinner(this);
         String[] classes = {"Select class", "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6"};
-        cls.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, classes));
+        cls.setAdapter(themedSpinnerAdapter(classes));
         page.addView(cls, lp(-1, 52));
 
         Spinner roll = new Spinner(this);
@@ -364,7 +390,7 @@ private boolean navigatingBack = false;
                 student.setText("Student name will appear here");
                 if (position == 0) {
                     roll.setEnabled(false);
-                    roll.setAdapter(new ArrayAdapter<>(MainActivity.this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Select class first"}));
+                    roll.setAdapter(themedSpinnerAdapter(new String[]{"Select class first"}));
                     return;
                 }
                 selectedClass[0] = classes[position];
@@ -377,7 +403,7 @@ private boolean navigatingBack = false;
                 });
                 choices.addAll(selectedRolls);
                 roll.setEnabled(true);
-                roll.setAdapter(new ArrayAdapter<>(MainActivity.this, android.R.layout.simple_spinner_dropdown_item, choices));
+                roll.setAdapter(themedSpinnerAdapter(choices));
             }
         });
         roll.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
@@ -393,8 +419,8 @@ private boolean navigatingBack = false;
         });
 
         Spinner subject = new Spinner(this);
-        String[] subjects = {"Select subject", "English", "Hindi", "Mathematics", "Science", "Social Studies", "Computer"};
-        subject.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, subjects));
+        String[] subjects = {"Select subject", "English", "Hindi", "Mathematics", "Science", "SST", "Computer"};
+        subject.setAdapter(themedSpinnerAdapter(subjects));
         page.addView(subject, lp(-1, 52));
         TextView selected = text("No photos selected", 12, MUTED, false);
         selected.setPadding(0, dp(8), 0, dp(8)); page.addView(selected);
@@ -406,7 +432,7 @@ private boolean navigatingBack = false;
             pendingHomeworkClass = selectedClass[0];
             pendingHomeworkRoll = selectedRoll[0];
             pendingHomeworkStudent = student.getText().toString().trim();
-            pendingHomeworkSubject = subject.getSelectedItem().toString();
+            pendingHomeworkSubject = "SST".equalsIgnoreCase(subject.getSelectedItem().toString()) ? "Social Studies" : subject.getSelectedItem().toString();
             Intent pick = new Intent(Intent.ACTION_OPEN_DOCUMENT);
             pick.setType("image/*"); pick.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
             pick.addCategory(Intent.CATEGORY_OPENABLE);
@@ -873,7 +899,7 @@ private boolean navigatingBack = false;
         Spinner cls = new Spinner(this);
         String[] classOptions = {"Select class", "Play Group", "Nursery", "LKG", "UKG",
             "Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6", "Class 7", "Class 8"};
-        cls.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_spinner_dropdown_item, classOptions));
+        cls.setAdapter(themedSpinnerAdapter(classOptions));
         body.addView(cls, lp(-1, 52));
         EditText father = field("Father's name");
         EditText mother = field("Mother's name");
@@ -1301,10 +1327,7 @@ private boolean navigatingBack = false;
         LinearLayout form = column();
         form.setPadding(dp(8), dp(4), dp(8), dp(4));
         Spinner cls = new Spinner(this);
-        ArrayAdapter<String> adapter = new ArrayAdapter<>(this,
-            android.R.layout.simple_spinner_item, ONLINE_CLASS_NAMES);
-        adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        cls.setAdapter(adapter);
+        cls.setAdapter(themedSpinnerAdapter(Arrays.asList(ONLINE_CLASS_NAMES)));
         form.addView(text("Class", 12, MUTED, true));
         form.addView(cls, lp(-1, 48));
 
@@ -1319,9 +1342,7 @@ private boolean navigatingBack = false;
             }
         }
         if (allowedSubjects.isEmpty()) allowedSubjects.add("No subject assigned");
-        ArrayAdapter<String> subjectAdapter = new ArrayAdapter<>(this, android.R.layout.simple_spinner_item, allowedSubjects);
-        subjectAdapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);
-        subject.setAdapter(subjectAdapter);
+        subject.setAdapter(themedSpinnerAdapter(allowedSubjects));
         form.addView(text("Assigned subject", 12, MUTED, true));
         form.addView(subject, lp(-1, 50));
 
