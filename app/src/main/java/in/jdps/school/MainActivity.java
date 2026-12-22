@@ -51,7 +51,7 @@ private boolean navigatingBack = false;
     private String staffDisplayName = "";
     private JSONArray staffSubjects = new JSONArray();
     private String staffClassName = "";
-    private String adminHomeworkMode = "SUBMITTED";
+    private String adminHomeworkMode = "ALL";
     private String pendingPaymentStudent = "";
     private String pendingPaymentMobile = "";
     @Override public void onCreate(Bundle state) {
@@ -1608,24 +1608,56 @@ private boolean navigatingBack = false;
     }
 
     private void adminHomeworkListPage() {
-        sectionTitle("Submitted Homework".equals(adminHomeworkMode) ? "Submitted Homework" : "Checked Homework", "Select a class to see student names and subject details.");
-        body.addView(text("Loading homework records…",13,MUTED,false));
+        String heading = "REVIEWED".equals(adminHomeworkMode) ? "Checked Homework" : ("PENDING".equals(adminHomeworkMode) ? "Pending Homework" : "Submitted Homework");
+        sectionTitle(heading, "Student • Class • Roll Number");
+        body.addView(text("Loading student list…", 13, MUTED, false));
     }
 
     private void loadAdminHomeworkList() {
         new Thread(() -> {
             try {
-                JSONObject res=new JSONObject(httpRequest(staffAuthQuery("listHomework"),null));
-                if(!"success".equals(res.optString("status")))throw new Exception(res.optString("message"));
-                JSONArray all=res.optJSONArray("submissions"); if(all==null)all=new JSONArray();
-                TreeMap<String,ArrayList<JSONObject>> grouped=new TreeMap<>();
-                for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;boolean checked="REVIEWED".equalsIgnoreCase(o.optString("reviewStatus"));if("REVIEWED".equals(adminHomeworkMode)!=checked)continue;String c=o.optString("className","Unassigned");if(!grouped.containsKey(c))grouped.put(c,new ArrayList<>());grouped.get(c).add(o);}
-                runOnUiThread(()->{
-                    body.removeAllViews(); sectionTitle("REVIEWED".equals(adminHomeworkMode)?"Checked Homework":"Submitted Homework","Class-wise student list");
-                    if(grouped.isEmpty()){body.addView(text("No matching homework records found.",13,MUTED,false));return;}
-                    for(String c:grouped.keySet()){ArrayList<JSONObject> items=grouped.get(c);LinearLayout card=column();card.setPadding(dp(14),dp(13),dp(14),dp(13));card.setBackground(outline(Color.WHITE,17,LINE));LinearLayout.LayoutParams cp=lp(-1,-2);cp.bottomMargin=dp(8);body.addView(card,cp);card.addView(text(c+" • "+items.size()+" student submission(s)",16,DARK,true));for(JSONObject o:items)card.addView(text("• "+o.optString("student")+"  |  "+o.optString("subject")+"  |  "+o.optString("rollNumber","—"),12,MUTED,false));}
+                JSONObject res = new JSONObject(httpRequest(staffAuthQuery("listHomework"), null));
+                if (!"success".equals(res.optString("status"))) throw new Exception(res.optString("message"));
+                JSONArray all = res.optJSONArray("submissions");
+                if (all == null) all = new JSONArray();
+                TreeMap<String, ArrayList<JSONObject>> grouped = new TreeMap<>();
+                for (int i = 0; i < all.length(); i++) {
+                    JSONObject o = all.optJSONObject(i);
+                    if (o == null) continue;
+                    boolean checked = "REVIEWED".equalsIgnoreCase(o.optString("reviewStatus"));
+                    if ("REVIEWED".equals(adminHomeworkMode) && !checked) continue;
+                    if ("PENDING".equals(adminHomeworkMode) && checked) continue;
+                    String className = o.optString("className", "Unassigned");
+                    if (!grouped.containsKey(className)) grouped.put(className, new ArrayList<>());
+                    grouped.get(className).add(o);
+                }
+                runOnUiThread(() -> {
+                    body.removeAllViews();
+                    String heading = "REVIEWED".equals(adminHomeworkMode) ? "Checked Homework" : ("PENDING".equals(adminHomeworkMode) ? "Pending Homework" : "Submitted Homework");
+                    sectionTitle(heading, "Class-wise student list");
+                    if (grouped.isEmpty()) {
+                        body.addView(text("No matching student records found.", 13, MUTED, false));
+                        return;
+                    }
+                    for (String className : grouped.keySet()) {
+                        ArrayList<JSONObject> items = grouped.get(className);
+                        LinearLayout card = column();
+                        card.setPadding(dp(14), dp(13), dp(14), dp(13));
+                        card.setBackground(outline(Color.WHITE, 17, LINE));
+                        LinearLayout.LayoutParams cp = lp(-1, -2);
+                        cp.bottomMargin = dp(9);
+                        body.addView(card, cp);
+                        card.addView(text(className + "  •  " + items.size() + " student(s)", 16, DARK, true));
+                        for (JSONObject o : items) {
+                            TextView studentRow = text(o.optString("student", "Student") + "   |   " + className + "   |   Roll: " + o.optString("rollNumber", "—"), 13, Color.WHITE, false);
+                            studentRow.setPadding(dp(2), dp(10), dp(2), dp(10));
+                            card.addView(studentRow);
+                        }
+                    }
                 });
-            }catch(Exception ex){runOnUiThread(()->toast("Homework list error: "+ex.getMessage()));}
+            } catch (Exception ex) {
+                runOnUiThread(() -> toast("Homework list error: " + ex.getMessage()));
+            }
         }).start();
     }
 
@@ -1652,6 +1684,8 @@ private boolean navigatingBack = false;
         LinearLayout stats = row();
         statCard(stats, "Teachers", "—");
         statCard(stats, "Scheduled", "—");
+        stats.getChildAt(0).setOnClickListener(v -> showShell("adminTeachers"));
+        stats.getChildAt(1).setOnClickListener(v -> showAdminOnlineClasses());
         body.addView(stats);
         LinearLayout hwStats = row();
         statCard(hwStats, "Submitted", "—");
@@ -1661,7 +1695,7 @@ private boolean navigatingBack = false;
         for (int i = 0; i < hwStats.getChildCount(); i++) {
             final int index = i;
             hwStats.getChildAt(i).setOnClickListener(v -> {
-                adminHomeworkMode = index == 1 ? "REVIEWED" : "SUBMITTED";
+                adminHomeworkMode = index == 1 ? "REVIEWED" : (index == 2 ? "PENDING" : "ALL");
                 showShell("adminHomeworkList");
                 loadAdminHomeworkList();
             });
@@ -1686,6 +1720,28 @@ private boolean navigatingBack = false;
         adminActionCard(staffRow, "♙", "Manage Teachers", "Add, edit, reset and deactivate accounts", () -> showShell("adminTeachers"));
         body.addView(staffRow);
 
+        LinearLayout signature = column();
+        signature.setGravity(Gravity.CENTER);
+        signature.setPadding(dp(12), dp(18), dp(12), dp(14));
+        TextView signatureLabel = text("Designed & Developed by", 10, MUTED, false);
+        signatureLabel.setGravity(Gravity.CENTER);
+        signature.addView(signatureLabel);
+        TextView signatureName = text("Alok Shukla", 25, GREEN, true);
+        signatureName.setGravity(Gravity.CENTER);
+        signatureName.setTypeface(android.graphics.Typeface.create("cursive", android.graphics.Typeface.BOLD));
+        signatureName.setShadowLayer(dp(3), 0, dp(2), Color.argb(150, 255, 121, 46));
+        signature.addView(signatureName);
+        TextView signatureRole = text("JDPS • App Developer", 10, MUTED, true);
+        signatureRole.setGravity(Gravity.CENTER);
+        signature.addView(signatureRole);
+        body.addView(signature, lp(-1, -2));
+
+        Button shareApk = button("↗  Share JDPS App");
+        LinearLayout.LayoutParams shareLp = lp(-1, 48);
+        shareLp.topMargin = dp(8);
+        body.addView(shareApk, shareLp);
+        shareApk.setOnClickListener(v -> shareInstalledApk());
+
         TextView note = text("Registration fee verification remains separate from regular school-fee management.", 11, MUTED, false);
         note.setPadding(dp(3), dp(14), dp(3), dp(8));
         body.addView(note);
@@ -1704,6 +1760,23 @@ private boolean navigatingBack = false;
         body.addView(refresh, refreshLp);
         refresh.setOnClickListener(v -> loadAdminSummary(stats, hwStats, logs));
         loadAdminSummary(stats, hwStats, logs);
+    }
+
+    private void shareInstalledApk() {
+        try {
+            String apkPath = getApplicationInfo().sourceDir;
+            File apk = new File(apkPath);
+            Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
+            Intent share = new Intent(Intent.ACTION_SEND);
+            share.setType("application/vnd.android.package-archive");
+            share.putExtra(Intent.EXTRA_STREAM, apkUri);
+            share.putExtra(Intent.EXTRA_SUBJECT, "Junior Delhi Public School App");
+            share.putExtra(Intent.EXTRA_TEXT, "Junior Delhi Public School (JDPS) App");
+            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            startActivity(Intent.createChooser(share, "Share JDPS App"));
+        } catch (Exception ex) {
+            toast("Unable to share APK: " + ex.getMessage());
+        }
     }
 
     private void adminActionCard(LinearLayout parent, String glyph, String title, String subtitle, Runnable action) {
