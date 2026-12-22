@@ -1251,7 +1251,7 @@ private boolean navigatingBack = false;
     }
 
     private static final String[] ONLINE_CLASS_NAMES = {
-        "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4",
+        "Play Group", "Nursery", "LKG", "UKG", "Class 1", "Class 2", "Class 3", "Class 4",
         "Class 5", "Class 6", "Class 7", "Class 8"
     };
 
@@ -1500,8 +1500,7 @@ private boolean navigatingBack = false;
                 JSONObject data = new JSONObject();
                 data.put("action", "saveMeeting");
                 data.put("key", SHEETS_API_KEY);
-                data.put("role", getSharedPreferences(PREF, 0).getString("staff_role", "teacher"));
-                data.put("staffPassword", getSharedPreferences(PREF, 0).getString("staff_password", ""));
+                data.put("sessionToken", getSharedPreferences(PREF, 0).getString("staff_session_token", staffSessionToken));
                 data.put("className", className);
                 data.put("subject", subject);
                 data.put("date", date);
