@@ -1762,23 +1762,6 @@ private boolean navigatingBack = false;
         loadAdminSummary(stats, hwStats, logs);
     }
 
-    private void shareInstalledApk() {
-        try {
-            String apkPath = getApplicationInfo().sourceDir;
-            File apk = new File(apkPath);
-            Uri apkUri = FileProvider.getUriForFile(this, getPackageName() + ".fileprovider", apk);
-            Intent share = new Intent(Intent.ACTION_SEND);
-            share.setType("application/vnd.android.package-archive");
-            share.putExtra(Intent.EXTRA_STREAM, apkUri);
-            share.putExtra(Intent.EXTRA_SUBJECT, "Junior Delhi Public School App");
-            share.putExtra(Intent.EXTRA_TEXT, "Junior Delhi Public School (JDPS) App");
-            share.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-            startActivity(Intent.createChooser(share, "Share JDPS App"));
-        } catch (Exception ex) {
-            toast("Unable to share APK: " + ex.getMessage());
-        }
-    }
-
     private void adminActionCard(LinearLayout parent, String glyph, String title, String subtitle, Runnable action) {
         LinearLayout card = column();
         card.setGravity(Gravity.CENTER_VERTICAL);
