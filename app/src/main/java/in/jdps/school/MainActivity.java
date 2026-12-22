@@ -1920,6 +1920,20 @@ private boolean navigatingBack = false;
         TextView l = text(label, 9, MUTED, true);
         l.setPadding(0, dp(3), 0, 0);
         c.addView(l);
+        c.setClickable(true);
+        c.setFocusable(true);
+        c.setOnClickListener(view -> {
+            if ("Teachers".equalsIgnoreCase(label)) {
+                showShell("adminTeachers");
+            } else if ("Scheduled".equalsIgnoreCase(label)) {
+                showAdminOnlineClasses();
+            } else {
+                adminHomeworkMode = "Reviewed".equalsIgnoreCase(label) ? "REVIEWED"
+                    : ("Pending".equalsIgnoreCase(label) ? "PENDING" : "ALL");
+                showShell("adminHomeworkList");
+                loadAdminHomeworkList();
+            }
+        });
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(78), 1);
         p.setMargins(dp(3), dp(5), dp(3), dp(5));
         parent.addView(c, p);
