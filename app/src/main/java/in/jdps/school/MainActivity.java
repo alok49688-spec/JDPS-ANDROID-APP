@@ -1416,7 +1416,11 @@ private boolean navigatingBack = false;
         LinearLayout form = column();
         form.setPadding(dp(8), dp(4), dp(8), dp(4));
         Spinner cls = new Spinner(this);
-        if ("motherTeacher".equalsIgnoreCase(staffRole) && !staffClassName.isEmpty()) cls.setAdapter(themedSpinnerAdapter(new String[]{staffClassName}));\n        else if ("teacher".equalsIgnoreCase(staffRole) && !staffClassName.isEmpty()) cls.setAdapter(themedSpinnerAdapter(new String[]{staffClassName}));\n        else cls.setAdapter(themedSpinnerAdapter(Arrays.asList(ONLINE_CLASS_NAMES)));
+        if (("motherTeacher".equalsIgnoreCase(staffRole) || "teacher".equalsIgnoreCase(staffRole)) && !staffClassName.isEmpty()) {
+            cls.setAdapter(themedSpinnerAdapter(new String[]{staffClassName}));
+        } else {
+            cls.setAdapter(themedSpinnerAdapter(Arrays.asList(ONLINE_CLASS_NAMES)));
+        }
         form.addView(text("Class", 12, MUTED, true));
         form.addView(cls, lp(-1, 48));
 
