@@ -50,6 +50,8 @@ private boolean navigatingBack = false;
     private String staffLoginId = "";
     private String staffDisplayName = "";
     private JSONArray staffSubjects = new JSONArray();
+    private String staffClassName = "";
+    private String adminHomeworkMode = "SUBMITTED";
     private String pendingPaymentStudent = "";
     private String pendingPaymentMobile = "";
     @Override public void onCreate(Bundle state) {
@@ -307,11 +309,12 @@ private boolean navigatingBack = false;
                     staffRole = role; staffPassword = password; staffSessionToken = token;
                     staffLoginId = loginId; staffDisplayName = staff.optString("name", loginId);
                     staffSubjects = staff.optJSONArray("subjects") == null ? new JSONArray() : staff.optJSONArray("subjects");
+                    staffClassName = staff.optString("className", "");
                     staffSession = true;
                     getSharedPreferences(PREF, 0).edit()
                         .putString("staff_role", staffRole).putString("staff_password", staffPassword)
                         .putString("staff_session_token", staffSessionToken).putString("staff_login_id", staffLoginId)
-                        .putString("staff_display_name", staffDisplayName).putString("staff_subjects", staffSubjects.toString()).apply();
+                        .putString("staff_display_name", staffDisplayName).putString("staff_subjects", staffSubjects.toString()).putString("staff_class_name", staffClassName).apply();
                     showShell("admin".equalsIgnoreCase(role) ? "admin" : "home");
                 });
             } catch (Exception ex) {
@@ -707,6 +710,8 @@ private boolean navigatingBack = false;
             case "parents": parentsPage(); break;
             case "admin": adminPage(); break;
             case "adminActivity": adminActivityPage(); break;
+            case "adminTeachers": adminTeachersPage(); break;
+            case "adminHomeworkList": adminHomeworkListPage(); break;
             case "online": showOnlineClasses(); break;
             case "homeworkClass": homeworkClassPickerPage(); break;
             case "homeworkSubject": homeworkSubjectPickerPage(); break;
@@ -1543,6 +1548,15 @@ private boolean navigatingBack = false;
         statCard(hwStats, "Submitted", "—");
         statCard(hwStats, "Reviewed", "—");
         statCard(hwStats, "Pending", "—");
+        // Homework summary cards are refreshed with server totals below; tap opens class-wise details.
+        for (int i = 0; i < hwStats.getChildCount(); i++) {
+            final int index = i;
+            hwStats.getChildAt(i).setOnClickListener(v -> {
+                adminHomeworkMode = index == 1 ? "REVIEWED" : "SUBMITTED";
+                showShell("adminHomeworkList");
+                loadAdminHomeworkList();
+            });
+        }
         body.addView(hwStats);
 
         TextView modules = text("MANAGEMENT", 11, MUTED, true);
@@ -1558,6 +1572,10 @@ private boolean navigatingBack = false;
         adminActionCard(secondRow, "▤", "Online Classes", "View scheduled class details", () -> showAdminOnlineClasses());
         adminActionCard(secondRow, "◷", "Activity Logs", "Recent staff login activity", () -> showAdminActivity());
         body.addView(secondRow);
+
+        LinearLayout staffRow = row();
+        adminActionCard(staffRow, "♙", "Manage Teachers", "Add, edit, reset and deactivate accounts", () -> showShell("adminTeachers"));
+        body.addView(staffRow);
 
         TextView note = text("Registration fee verification remains separate from regular school-fee management.", 11, MUTED, false);
         note.setPadding(dp(3), dp(14), dp(3), dp(8));
