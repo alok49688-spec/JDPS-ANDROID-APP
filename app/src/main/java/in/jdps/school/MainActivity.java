@@ -881,7 +881,7 @@ private boolean navigatingBack = false;
 
     private void homePage() {
         body.setPadding(dp(18), dp(22), dp(18), dp(26));
-        TextView welcome = text("Teacher Dashboard", 23, DARK, true);
+        TextView welcome = text("motherTeacher".equalsIgnoreCase(staffRole) ? "Mother Teacher Dashboard" : "Teacher Dashboard", 23, DARK, true);
         body.addView(welcome);
         TextView subtitle = text("Welcome, " + (staffDisplayName.isEmpty() ? "Teacher" : staffDisplayName) + ". Choose what you need to manage today.", 12, MUTED, false);
         subtitle.setPadding(0, dp(5), 0, dp(8));
@@ -1416,7 +1416,7 @@ private boolean navigatingBack = false;
         LinearLayout form = column();
         form.setPadding(dp(8), dp(4), dp(8), dp(4));
         Spinner cls = new Spinner(this);
-        cls.setAdapter(themedSpinnerAdapter(Arrays.asList(ONLINE_CLASS_NAMES)));
+        if ("motherTeacher".equalsIgnoreCase(staffRole) && !staffClassName.isEmpty()) cls.setAdapter(themedSpinnerAdapter(new String[]{staffClassName}));\n        else if ("teacher".equalsIgnoreCase(staffRole) && !staffClassName.isEmpty()) cls.setAdapter(themedSpinnerAdapter(new String[]{staffClassName}));\n        else cls.setAdapter(themedSpinnerAdapter(Arrays.asList(ONLINE_CLASS_NAMES)));
         form.addView(text("Class", 12, MUTED, true));
         form.addView(cls, lp(-1, 48));
 
@@ -1898,7 +1898,7 @@ private boolean navigatingBack = false;
 
     private void homeworkClassPickerPage() {
         sectionTitle("Homework Review", "First select a class to review its homework.");
-        String[] classes = {"Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6"};
+        String[] classes = "motherTeacher".equalsIgnoreCase(staffRole) ? new String[]{staffClassName} : new String[]{"Class 1", "Class 2", "Class 3", "Class 4", "Class 5", "Class 6"};
         String[] icons = {"1️⃣", "2️⃣", "3️⃣", "4️⃣", "5️⃣", "6️⃣"};
         for (int i = 0; i < classes.length; i += 2) {
             LinearLayout line = row();
