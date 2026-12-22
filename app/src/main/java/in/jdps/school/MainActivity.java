@@ -1520,6 +1520,112 @@ private boolean navigatingBack = false;
         }).start();
     }
 
+
+    private void adminTeachersPage() {
+        sectionTitle("Manage Teachers", "Create and manage staff login accounts.");
+        Button add = button("+ Add New Teacher");
+        body.addView(add, lp(-1, 50));
+        add.setOnClickListener(v -> showSaveTeacherDialog(null));
+        TextView loading = text("Loading teacher accounts…", 13, MUTED, false);
+        loading.setPadding(0, dp(12), 0, dp(8)); body.addView(loading);
+        new Thread(() -> {
+            try {
+                JSONObject req = new JSONObject(); req.put("action", "listStaff"); req.put("key", SHEETS_API_KEY);
+                req.put("sessionToken", getSharedPreferences(PREF, 0).getString("staff_session_token", staffSessionToken));
+                JSONObject res = new JSONObject(httpRequest(SHEETS_API_URL, req.toString()));
+                if (!"success".equals(res.optString("status"))) throw new Exception(res.optString("message"));
+                JSONArray rows = res.optJSONArray("staff"); if (rows == null) rows = new JSONArray();
+                JSONArray finalRows = rows;
+                runOnUiThread(() -> renderAdminTeachers(finalRows));
+            } catch (Exception ex) { runOnUiThread(() -> loading.setText("Could not load teachers: " + ex.getMessage())); }
+        }).start();
+    }
+
+    private void renderAdminTeachers(JSONArray rows) {
+        body.removeAllViews();
+        sectionTitle("Manage Teachers", rows.length() + " staff accounts");
+        Button add = button("+ Add New Teacher"); body.addView(add, lp(-1, 48)); add.setOnClickListener(v -> showSaveTeacherDialog(null));
+        for (int i = 0; i < rows.length(); i++) {
+            JSONObject staff = rows.optJSONObject(i); if (staff == null) continue;
+            LinearLayout card = column(); card.setPadding(dp(14), dp(12), dp(14), dp(12)); card.setBackground(outline(Color.WHITE, 17, LINE));
+            LinearLayout.LayoutParams cp = lp(-1, -2); cp.bottomMargin = dp(8); body.addView(card, cp);
+            card.addView(text(staff.optString("name") + " • " + staff.optString("loginId"), 15, DARK, true));
+            card.addView(text(staff.optString("role") + " • " + staff.optString("className") + " • " + staff.optString("status"), 12, MUTED, false));
+            LinearLayout actions = row();
+            Button edit = button("Edit"); Button reset = button("Reset Password");
+            Button status = button("INACTIVE".equalsIgnoreCase(staff.optString("status")) ? "Activate" : "Deactivate");
+            actions.addView(edit, new LinearLayout.LayoutParams(0, dp(40), 1));
+            actions.addView(reset, new LinearLayout.LayoutParams(0, dp(40), 1));
+            actions.addView(status, new LinearLayout.LayoutParams(0, dp(40), 1));
+            card.addView(actions);
+            edit.setOnClickListener(v -> showSaveTeacherDialog(staff));
+            reset.setOnClickListener(v -> showResetTeacherPassword(staff.optString("loginId")));
+            status.setOnClickListener(v -> changeTeacherStatus(staff.optString("loginId"), "INACTIVE".equalsIgnoreCase(staff.optString("status")) ? "ACTIVE" : "INACTIVE"));
+        }
+    }
+
+    private void showSaveTeacherDialog(JSONObject existing) {
+        LinearLayout form = column(); form.setPadding(dp(8), dp(4), dp(8), dp(4));
+        EditText login = new EditText(this); login.setSingleLine(true); login.setHint("Login ID"); if (existing != null) login.setText(existing.optString("loginId")); form.addView(login, lp(-1, 48));
+        EditText name = new EditText(this); name.setSingleLine(true); name.setHint("Teacher name"); if (existing != null) name.setText(existing.optString("name")); form.addView(name, lp(-1, 48));
+        EditText password = new EditText(this); password.setSingleLine(true); password.setHint(existing == null ? "Password (min 6 characters)" : "New password (optional)"); password.setInputType(129); form.addView(password, lp(-1, 48));
+        Spinner role = new Spinner(this); role.setAdapter(themedSpinnerAdapter(new String[]{"teacher", "motherTeacher"})); form.addView(role, lp(-1, 48));
+        Spinner cls = new Spinner(this); cls.setAdapter(themedSpinnerAdapter(new String[]{"Play Group","Nursery","LKG","UKG","Class 1","Class 2","Class 3","Class 4","Class 5","Class 6","Class 7","Class 8"})); form.addView(cls, lp(-1, 48));
+        EditText subjects = new EditText(this); subjects.setSingleLine(false); subjects.setHint("Subjects separated by commas (e.g. English, Hindi)"); form.addView(subjects, lp(-1, 60));
+        if (existing != null) {
+            login.setEnabled(false); role.setSelection("motherTeacher".equals(existing.optString("role")) ? 1 : 0);
+            String oldClass = existing.optString("className"); for(int i=0;i<cls.getCount();i++) if(cls.getItemAtPosition(i).toString().equalsIgnoreCase(oldClass)) cls.setSelection(i);
+            JSONArray a = existing.optJSONArray("subjects"); if(a != null) { StringBuilder b = new StringBuilder(); for(int i=0;i<a.length();i++){if(i>0)b.append(", ");b.append(a.optString(i));} subjects.setText(b.toString()); }
+        }
+        new AlertDialog.Builder(this).setTitle(existing == null ? "Add New Teacher" : "Edit Teacher")
+            .setView(form).setNegativeButton("Cancel", null).setPositiveButton("Save", (d,w) -> {
+                try {
+                    JSONObject req = new JSONObject(); req.put("action","saveStaff"); req.put("key",SHEETS_API_KEY);
+                    req.put("sessionToken",getSharedPreferences(PREF,0).getString("staff_session_token",staffSessionToken));
+                    req.put("loginId",login.getText().toString().trim()); req.put("name",name.getText().toString().trim());
+                    req.put("password",password.getText().toString()); req.put("role",role.getSelectedItem().toString()); req.put("className",cls.getSelectedItem().toString()); req.put("subjects",subjects.getText().toString());
+                    postAdminTeacherRequest(req, "Teacher account saved");
+                } catch(Exception ex){toast("Could not prepare teacher account");}
+            }).show();
+    }
+
+    private void showResetTeacherPassword(String loginId) {
+        EditText pass = new EditText(this); pass.setSingleLine(true); pass.setInputType(129); pass.setHint("New password (min 6 characters)");
+        new AlertDialog.Builder(this).setTitle("Reset " + loginId + " password").setView(pass).setNegativeButton("Cancel",null)
+            .setPositiveButton("Reset",(d,w)->{try{JSONObject req=new JSONObject();req.put("action","resetStaffPassword");req.put("key",SHEETS_API_KEY);req.put("sessionToken",staffSessionToken);req.put("loginId",loginId);req.put("password",pass.getText().toString());postAdminTeacherRequest(req,"Password reset");}catch(Exception ex){toast("Could not reset password");}}).show();
+    }
+
+    private void changeTeacherStatus(String loginId, String status) {
+        try { JSONObject req=new JSONObject(); req.put("action","setStaffStatus"); req.put("key",SHEETS_API_KEY); req.put("sessionToken",staffSessionToken); req.put("loginId",loginId); req.put("status",status); postAdminTeacherRequest(req,"Account status updated"); }
+        catch(Exception ex){toast("Could not update account");}
+    }
+
+    private void postAdminTeacherRequest(JSONObject req, String successMessage) {
+        new Thread(() -> { try { JSONObject res=new JSONObject(httpRequest(SHEETS_API_URL,req.toString())); if(!"success".equals(res.optString("status")))throw new Exception(res.optString("message")); runOnUiThread(()->{toast(successMessage);showShell("adminTeachers");}); } catch(Exception ex){runOnUiThread(()->toast("Teacher update failed: "+ex.getMessage()));} }).start();
+    }
+
+    private void adminHomeworkListPage() {
+        sectionTitle("Submitted Homework".equals(adminHomeworkMode) ? "Submitted Homework" : "Checked Homework", "Select a class to see student names and subject details.");
+        body.addView(text("Loading homework records…",13,MUTED,false));
+    }
+
+    private void loadAdminHomeworkList() {
+        new Thread(() -> {
+            try {
+                JSONObject res=new JSONObject(httpRequest(staffAuthQuery("listHomework"),null));
+                if(!"success".equals(res.optString("status")))throw new Exception(res.optString("message"));
+                JSONArray all=res.optJSONArray("submissions"); if(all==null)all=new JSONArray();
+                TreeMap<String,ArrayList<JSONObject>> grouped=new TreeMap<>();
+                for(int i=0;i<all.length();i++){JSONObject o=all.optJSONObject(i);if(o==null)continue;boolean checked="REVIEWED".equalsIgnoreCase(o.optString("reviewStatus"));if("REVIEWED".equals(adminHomeworkMode)!=checked)continue;String c=o.optString("className","Unassigned");if(!grouped.containsKey(c))grouped.put(c,new ArrayList<>());grouped.get(c).add(o);}
+                runOnUiThread(()->{
+                    body.removeAllViews(); sectionTitle("REVIEWED".equals(adminHomeworkMode)?"Checked Homework":"Submitted Homework","Class-wise student list");
+                    if(grouped.isEmpty()){body.addView(text("No matching homework records found.",13,MUTED,false));return;}
+                    for(String c:grouped.keySet()){ArrayList<JSONObject> items=grouped.get(c);LinearLayout card=column();card.setPadding(dp(14),dp(13),dp(14),dp(13));card.setBackground(outline(Color.WHITE,17,LINE));LinearLayout.LayoutParams cp=lp(-1,-2);cp.bottomMargin=dp(8);body.addView(card,cp);card.addView(text(c+" • "+items.size()+" student submission(s)",16,DARK,true));for(JSONObject o:items)card.addView(text("• "+o.optString("student")+"  |  "+o.optString("subject")+"  |  "+o.optString("rollNumber","—"),12,MUTED,false));}
+                });
+            }catch(Exception ex){runOnUiThread(()->toast("Homework list error: "+ex.getMessage()));}
+        }).start();
+    }
+
     private void adminPage() {
         body.setPadding(dp(16), dp(14), dp(16), dp(26));
 
