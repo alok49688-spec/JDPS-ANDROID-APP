@@ -259,3 +259,32 @@ tr:last-child td{border-bottom:0}
 
 /* Staff workspace additions: admin metrics and homework review */
 .stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:14px;margin:18px 0 28px}.stat-card{background:var(--surface,#fff);border:1px solid var(--line,#e5e9e7);border-radius:16px;padding:18px}.stat-card small{display:block;color:var(--muted,#718078);font-size:12px}.stat-card strong{display:block;font-size:28px;margin-top:8px;color:var(--ink,#17372b)}.hw-record{margin:14px 0}.record-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start}.status-pill{border-radius:30px;padding:6px 11px;font-size:11px;font-weight:700;white-space:nowrap}.status-pill.pending{background:#fff2d8;color:#855a10}.status-pill.reviewed{background:#e4f4e9;color:#21633a}.photo-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:10px;margin:14px 0}.photo-grid img{width:100%;height:120px;object-fit:cover;border-radius:10px;border:1px solid var(--line,#e5e9e7)}.review-check{display:flex;align-items:center;gap:8px;font-size:13px}.review-meta{color:var(--muted,#718078);font-size:12px}.table-wrap{overflow:auto}.table-wrap table{width:100%;border-collapse:collapse}.table-wrap th,.table-wrap td{padding:11px 13px;text-align:left;border-bottom:1px solid var(--line,#e5e9e7);font-size:13px}.table-wrap th{font-size:11px;text-transform:uppercase;color:var(--muted,#718078)}
+
+
+/* JDPS garden-inspired Emerald / White / Tangerine visual system */
+:root{--forest:#0F5C45;--deep:#073c30;--leaf:#168363;--gold:#F28C28;--cream:#071b16;--paper:rgba(8,35,27,.82);--ink:#f7fbf8;--muted:#b8c9c0;--line:rgba(255,255,255,.16);--pale:#153c30}
+html,body{min-height:100%;background:#06251c}
+body{font-family:'Manrope','DM Sans',sans-serif;color:#fff;background:linear-gradient(110deg,rgba(3,35,26,.91),rgba(4,48,35,.76) 48%,rgba(2,25,19,.9)),url('https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=2200&q=85') center/cover fixed no-repeat}
+body:before{content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;background:radial-gradient(ellipse at 72% 18%,rgba(15,92,69,.25),transparent 48%)}
+.sidebar{background:rgba(5,45,33,.91);backdrop-filter:blur(22px);border-right:1px solid rgba(255,255,255,.14)}
+.crest{border-color:#F28C28;color:#F28C28;background:rgba(255,255,255,.06)}
+.welcome-card{background:linear-gradient(115deg,rgba(4,53,39,.91),rgba(5,75,54,.65)),url('https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=1800&q=85') center/cover no-repeat;border:1px solid rgba(255,255,255,.18);backdrop-filter:blur(16px)}
+.login-panel,.module-card,.choice-card,.content-panel,.record,.stat-card{background:rgba(5,35,27,.78);border:1px solid rgba(255,255,255,.17);backdrop-filter:blur(18px);color:#fff}
+.welcome-card h1,.welcome-card h1 i{color:#fff}.welcome-card h1 i{color:#ffb36b}
+.welcome-kicker,.eyebrow,.page-kicker,.count-label{color:#ffb36b}
+.btn-primary{background:#F28C28;border:1px solid #ffad5e;color:#17251e;box-shadow:0 8px 24px rgba(242,140,40,.2)}
+.btn-primary:hover{background:#ff9c3e}
+.module-icon{background:rgba(242,140,40,.15);border:1px solid rgba(242,140,40,.28);color:#ffb36b}
+.module-card b,.choice-card b,.record strong,.section-head h2,.page-intro h1,h2{color:#fff}
+.module-card p,.choice-card small,.record p,.page-intro p{color:#c0d1c8}
+.choice-card:hover{background:rgba(15,92,69,.65);border-color:#F28C28}
+input,select{background:rgba(3,24,18,.8);border-color:rgba(255,255,255,.2);color:#fff}
+input:focus,select:focus{border-color:#F28C28;box-shadow:0 0 0 3px rgba(242,140,40,.15)}
+.role-chip{background:rgba(15,92,69,.55);border:1px solid rgba(255,255,255,.2);color:#fff}
+.logout{color:#fff;border-color:rgba(255,255,255,.2)}
+.welcome-strip{background:linear-gradient(100deg,rgba(5,60,43,.92),rgba(5,75,54,.7)),url('https://images.unsplash.com/photo-1416879595882-3373a0480b5b?auto=format&fit=crop&w=1600&q=80') center/cover;border:1px solid rgba(255,255,255,.18)}
+.welcome-strip small{color:#ffb36b}.strip-icon{color:#ffb36b;border-color:#F28C28}
+.status-pill.pending{background:rgba(242,140,40,.14);color:#ffc17e;border-color:#F28C28}
+.status-pill.reviewed{background:rgba(15,92,69,.35);color:#a5f0cb;border-color:#54bb8d}
+footer,.topbar{border-color:rgba(255,255,255,.14)}footer{color:#b8c9c0}
+@media(max-width:700px){body{background-attachment:scroll;background-size:auto 100vh}.sidebar{background:rgba(5,45,33,.96)}}
