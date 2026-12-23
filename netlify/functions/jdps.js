@@ -9,7 +9,7 @@ exports.handler = async (event) => {
     const action = String(params.action || "");
     const sessionToken = String(params.sessionToken || "");
     if (!action) return { statusCode: 400, headers, body: JSON.stringify({ status: "error", message: "Action is required." }) };
-    if (action !== "webLogin" && !sessionToken) return { statusCode: 401, headers, body: JSON.stringify({ status: "error", message: "Please sign in to continue." }) };
+    const publicActions = new Set(["webLogin", "listMeetings", "submitHomework"]);\n    if (!publicActions.has(action) && !sessionToken) return { statusCode: 401, headers, body: JSON.stringify({ status: "error", message: "Please sign in to continue." }) };
     const url = new URL(endpoint);
     if (method === "GET") {
       url.searchParams.set("action", action);
