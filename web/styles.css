@@ -288,3 +288,8 @@ input:focus,select:focus{border-color:#F28C28;box-shadow:0 0 0 3px rgba(242,140,
 .status-pill.reviewed{background:rgba(15,92,69,.35);color:#a5f0cb;border-color:#54bb8d}
 footer,.topbar{border-color:rgba(255,255,255,.14)}footer{color:#b8c9c0}
 @media(max-width:700px){body{background-attachment:scroll;background-size:auto 100vh}.sidebar{background:rgba(5,45,33,.96)}}
+
+/* Handwritten developer signature */
+@import url('https://fonts.googleapis.com/css2?family=Allura&display=swap');
+.developer-credit{display:inline-flex;align-items:center;gap:5px;color:#d7e5dc;font-size:10px;letter-spacing:.3px}
+.developer-credit .signature{font-family:'Allura','Brush Script MT',cursive;font-size:25px;font-weight:400;font-style:normal;letter-spacing:.2px;color:#F28C28;text-shadow:0 1px 12px rgba(242,140,40,.2)}
