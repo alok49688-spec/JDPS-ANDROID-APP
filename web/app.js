@@ -59,5 +59,6 @@ $("#nav").onclick=e=>{const b=e.target.closest("[data-page]");if(b&&!b.hidden)go
 
 $("#student-corner").onclick=studentCorner;
 
-\nconst adminAccessButton=$("#admin-access");
+
+const adminAccessButton=$("#admin-access");
 if(adminAccessButton)adminAccessButton.onclick=()=>{ $("#login-id").value="admin"; $("#login-password").focus(); $("#login-error").textContent="Enter the administrator password to continue."; };
