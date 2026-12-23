@@ -58,3 +58,6 @@ $("#logout").onclick=async()=>{try{await api("webLogout","POST")}catch(e){}state
 $("#nav").onclick=e=>{const b=e.target.closest("[data-page]");if(b&&!b.hidden)go(b.dataset.page)};
 
 $("#student-corner").onclick=studentCorner;
+
+\nconst adminAccessButton=$("#admin-access");
+if(adminAccessButton)adminAccessButton.onclick=()=>{ $("#login-id").value="admin"; $("#login-password").focus(); $("#login-error").textContent="Enter the administrator password to continue."; };
