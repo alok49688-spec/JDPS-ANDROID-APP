@@ -3,8 +3,13 @@ package in.jdps.school;
 import android.app.*;
 import android.os.*;
 import android.content.*;
+import android.speech.RecognizerIntent;
+import android.speech.tts.TextToSpeech;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.view.*;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import org.json.*;
 import java.io.*;
@@ -14,148 +19,169 @@ import java.util.*;
 
 public class AIChatActivity extends Activity {
     private static final String ENDPOINT = "https://jdpsl.netlify.app/.netlify/functions/ai-chat";
+    private static final int VOICE_REQUEST = 701;
     private final ArrayList<JSONObject> conversation = new ArrayList<>();
-    private LinearLayout root, messages;
+    private LinearLayout root, messages, composer;
+    private ScrollView scroll;
+    private EditText input;
+    private TextToSpeech tts;
     private String role = "student", studentClass = "", studentName = "", roll = "", sessionToken = "";
-    private boolean verified = false;
-    private final int bg = Color.rgb(23,25,28), accent = Color.rgb(255,121,46), white = Color.WHITE;
+    private boolean hasStarted = false, ttsReady = false;
+    private final int bg = Color.rgb(17,19,24), panel = Color.rgb(34,38,47), accent = Color.rgb(255,121,46), white = Color.WHITE;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
+        getWindow().setStatusBarColor(bg); getWindow().setNavigationBarColor(bg);
+        tts = new TextToSpeech(this, status -> { if(status == TextToSpeech.SUCCESS) { ttsReady=true; tts.setSpeechRate(0.94f); } });
         role = getIntent().getStringExtra("role") == null ? "student" : getIntent().getStringExtra("role");
         if ("teacher".equals(role)) {
             sessionToken = getIntent().getStringExtra("sessionToken");
             if (sessionToken == null || sessionToken.trim().isEmpty()) { finish(); return; }
-            verified = true;
-            studentName = getIntent().getStringExtra("displayName");
-            showChat();
+            studentName = getIntent().getStringExtra("displayName"); showChat();
         } else showStudentGate();
     }
 
     private void showStudentGate() {
-        root = column(); root.setPadding(22,24,22,24); root.setBackgroundColor(bg);
-        addText(root, "JDPS AI HELP", 24, accent, true);
-        addText(root, "Only students of Classes 3 to 6 can use AI Help.", 14, white, false);
+        root = column(); root.setPadding(dp(22),dp(24),dp(22),dp(24)); root.setBackgroundColor(bg);
+        addText(root,"JDPS AI HELP",24,accent,true);
+        addText(root,"Only students of Classes 3 to 6 can use AI Help.",14,white,false);
         Spinner classes = new Spinner(this);
-        String[] classOptions = {"Select class", "Class 3", "Class 4", "Class 5", "Class 6"};
-        classes.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, classOptions));
-        root.addView(classes, params(-1,52));
-        Spinner names = new Spinner(this);
-        names.setEnabled(false);
-        names.setAdapter(new ArrayAdapter<String>(this, android.R.layout.simple_spinner_dropdown_item, new String[]{"Select your name"}));
-        root.addView(names, params(-1,52));
-        EditText rollInput = new EditText(this); rollInput.setSingleLine(true);
-        rollInput.setInputType(2); rollInput.setHint("Enter your roll number");
-        root.addView(rollInput, params(-1,54));
-        Button verify = button("Verify & Open AI Help"); root.addView(verify, params(-1,52));
-        TextView note = addText(root, "Your name and roll number must match the school list.", 12, Color.LTGRAY, false);
+        String[] classOptions = {"Select class","Class 3","Class 4","Class 5","Class 6"};
+        classes.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,classOptions)); root.addView(classes,params(-1,52));
+        Spinner names = new Spinner(this); names.setEnabled(false);
+        names.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Select your name"})); root.addView(names,params(-1,52));
+        EditText rollInput = new EditText(this); rollInput.setSingleLine(true); rollInput.setInputType(2); rollInput.setHint("Enter your roll number"); root.addView(rollInput,params(-1,54));
+        Button verify=button("Verify & Open AI Help"); root.addView(verify,params(-1,52));
         verify.setOnClickListener(v -> {
-            if (classes.getSelectedItemPosition() == 0 || names.getSelectedItemPosition() == 0 || rollInput.getText().toString().trim().isEmpty()) {
-                toast("Please select class, name and enter roll number."); return;
-            }
-            studentClass = classes.getSelectedItem().toString();
-            studentName = names.getSelectedItem().toString();
-            roll = rollInput.getText().toString().trim();
-            if (!localRosterMatch(studentClass, studentName, roll)) {
-                toast("Details do not match. Please check your name and roll number."); return;
-            }
-            verified = true;
+            if(classes.getSelectedItemPosition()==0 || names.getSelectedItemPosition()==0 || rollInput.getText().toString().trim().isEmpty()){toast("Please select class, name and enter roll number.");return;}
+            studentClass=classes.getSelectedItem().toString(); studentName=names.getSelectedItem().toString(); roll=rollInput.getText().toString().trim();
+            if(!localRosterMatch(studentClass,studentName,roll)){toast("Details do not match. Please check your name and roll number.");return;}
             showChat();
         });
-        classes.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener() {
-            public void onNothingSelected(android.widget.AdapterView<?> p) {}
-            public void onItemSelected(android.widget.AdapterView<?> p, View v, int pos, long id) {
-                if (pos == 0) { names.setEnabled(false); return; }
-                ArrayList<String> list = rosterNames(classOptions[pos]);
-                ArrayList<String> choices = new ArrayList<>(); choices.add("Select your name"); choices.addAll(list);
-                names.setAdapter(new ArrayAdapter<String>(AIChatActivity.this, android.R.layout.simple_spinner_dropdown_item, choices));
-                names.setEnabled(true);
+        classes.setOnItemSelectedListener(new AdapterView.OnItemSelectedListener(){
+            public void onNothingSelected(AdapterView<?> p){}
+            public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
+                if(pos==0){names.setEnabled(false);return;}
+                ArrayList<String> choices=new ArrayList<>();choices.add("Select your name");choices.addAll(rosterNames(classOptions[pos]));
+                names.setAdapter(new ArrayAdapter<String>(AIChatActivity.this,android.R.layout.simple_spinner_dropdown_item,choices));names.setEnabled(true);
             }
         });
         setContentView(root);
     }
 
-    private ArrayList<String> rosterNames(String cls) {
-        ArrayList<String> out = new ArrayList<>();
-        try (InputStream in = getAssets().open("student_roster.json"); ByteArrayOutputStream b = new ByteArrayOutputStream()) {
-            byte[] buf = new byte[4096]; int n; while ((n=in.read(buf))!=-1) b.write(buf,0,n);
-            JSONArray a = new JSONArray(b.toString("UTF-8"));
-            for (int i=0;i<a.length();i++) { JSONObject o=a.optJSONObject(i); if(o!=null && cls.equals(o.optString("className"))) out.add(o.optString("name")); }
-        } catch(Exception ignored) {}
-        return out;
+    private ArrayList<String> rosterNames(String cls){
+        ArrayList<String> out=new ArrayList<>();
+        try(InputStream in=getAssets().open("student_roster.json");ByteArrayOutputStream b=new ByteArrayOutputStream()){
+            byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)b.write(buf,0,n);
+            JSONArray a=new JSONArray(b.toString("UTF-8"));
+            for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&cls.equals(o.optString("className")))out.add(o.optString("name"));}
+        }catch(Exception ignored){} return out;
+    }
+    private boolean localRosterMatch(String cls,String name,String r){
+        try(InputStream in=getAssets().open("student_roster.json");ByteArrayOutputStream b=new ByteArrayOutputStream()){
+            byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1)b.write(buf,0,n);
+            JSONArray a=new JSONArray(b.toString("UTF-8"));
+            for(int i=0;i<a.length();i++){JSONObject o=a.optJSONObject(i);if(o!=null&&cls.equals(o.optString("className"))&&name.equals(o.optString("name"))&&r.equals(o.optString("rollNumber")))return true;}
+        }catch(Exception ignored){} return false;
     }
 
-    private boolean localRosterMatch(String cls, String name, String r) {
-        try (InputStream in = getAssets().open("student_roster.json"); ByteArrayOutputStream b = new ByteArrayOutputStream()) {
-            byte[] buf = new byte[4096]; int n; while ((n=in.read(buf))!=-1) b.write(buf,0,n);
-            JSONArray a = new JSONArray(b.toString("UTF-8"));
-            for (int i=0;i<a.length();i++) { JSONObject o=a.optJSONObject(i); if(o!=null && cls.equals(o.optString("className")) && name.equals(o.optString("name")) && r.equals(o.optString("rollNumber"))) return true; }
-        } catch(Exception ignored) {}
-        return false;
-    }
-
-    private void showChat() {
-        root = column(); root.setBackgroundColor(bg);
-        LinearLayout header = row(); header.setPadding(16,12,16,12);
-        LinearLayout titles = column(); titles.addView(text("JDPS AI Assistant",20,white,true));
-        titles.addView(text("teacher".equals(role) ? "Teacher access" : studentClass + " • " + studentName,12,Color.LTGRAY,false));
-        header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
-        Button clear = button("New chat"); header.addView(clear,params(100,42));
-        clear.setOnClickListener(v -> { conversation.clear(); messages.removeAllViews(); addBubble("Hello! Ask me anything about your studies.", false); });
+    private void showChat(){
+        root=column();root.setBackgroundColor(bg);
+        LinearLayout header=row();header.setPadding(dp(18),dp(12),dp(16),dp(12));
+        LinearLayout heading=column();heading.addView(text("JDPS AI",21,white,true));heading.addView(text("Your learning companion",11,Color.LTGRAY,false));
+        header.addView(heading,new LinearLayout.LayoutParams(0,-2,1));
+        Button fresh=button("＋ New chat");fresh.setTextSize(12);header.addView(fresh,params(104,40));fresh.setOnClickListener(v->resetChat());
         root.addView(header);
-        ScrollView scroll = new ScrollView(this); messages = column(); messages.setPadding(14,10,14,10); scroll.addView(messages);
-        root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
-        addBubble("Hello! I am your JDPS AI Assistant. How can I help you today?", false);
-        LinearLayout composer = row(); composer.setPadding(10,8,10,10);
-        EditText input = new EditText(this); input.setHint("Ask your question..."); input.setTextColor(white); input.setHintTextColor(Color.LTGRAY);
-        input.setBackgroundColor(Color.rgb(52,54,56)); composer.addView(input,new LinearLayout.LayoutParams(0,52,1));
-        Button send = button("Send"); composer.addView(send,params(76,52));
-        send.setOnClickListener(v -> { String q=input.getText().toString().trim(); if(!q.isEmpty()){ input.setText(""); sendMessage(q); } });
-        root.addView(composer); setContentView(root);
+
+        scroll=new ScrollView(this);scroll.setFillViewport(true);
+        LinearLayout content=column();content.setPadding(dp(18),dp(8),dp(18),dp(12));content.setGravity(Gravity.CENTER_HORIZONTAL);
+        LinearLayout hero=column();hero.setGravity(Gravity.CENTER);hero.setPadding(dp(10),dp(8),dp(10),dp(12));
+        ImageView avatar=new ImageView(this);avatar.setImageResource(R.drawable.ai_character_bg);avatar.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        hero.addView(avatar,params(220,190));
+        TextView welcome=text("Hello, "+(studentName==null?"":studentName)+"!",25,white,true);welcome.setGravity(Gravity.CENTER);hero.addView(welcome);
+        TextView sub=text("What would you like to learn today?",14,Color.LTGRAY,false);sub.setGravity(Gravity.CENTER);sub.setPadding(0,dp(6),0,dp(14));hero.addView(sub);
+        content.addView(hero,params(-1,-2));
+        messages=column();content.addView(messages,params(-1,-2));
+        composer=buildComposer();content.addView(composer,params(-1,-2));
+        scroll.addView(content);root.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
+        addBubble("Hello! I am your JDPS AI Assistant. Ask me anything about your studies.",false);
+        setContentView(root);
     }
 
-    private void sendMessage(String q) {
-        addBubble(q,true);
-        try { JSONObject u=new JSONObject(); u.put("role","user"); u.put("text",q); conversation.add(u); } catch(Exception ignored) {}
-        ProgressBar progress = new ProgressBar(this); messages.addView(progress,params(36,36));
-        new Thread(() -> {
+    private LinearLayout buildComposer(){
+        LinearLayout shell=column();shell.setPadding(dp(12),dp(10),dp(12),dp(8));shell.setBackground(round(panel,26));
+        input=new EditText(this);input.setTextColor(white);input.setHintTextColor(Color.rgb(174,180,190));input.setHint("Ask anything…");input.setTextSize(16);
+        input.setMinLines(1);input.setMaxLines(4);input.setPadding(dp(8),dp(8),dp(8),dp(8));input.setBackgroundColor(Color.TRANSPARENT);
+        shell.addView(input,params(-1,-2));
+        LinearLayout actions=row();actions.setGravity(Gravity.CENTER_VERTICAL);
+        TextView voice=text("🎙 Voice",13,Color.LTGRAY,true);voice.setPadding(dp(10),dp(8),dp(10),dp(8));actions.addView(voice,new LinearLayout.LayoutParams(0,dp(42),1));
+        voice.setOnClickListener(v->startVoiceInput());
+        Button speak=button("🔊");speak.setTextSize(16);actions.addView(speak,params(46,42));speak.setOnClickListener(v->speakLastAnswer());
+        Button send=button("↑");send.setTextSize(22);actions.addView(send,params(48,42));
+        send.setOnClickListener(v->submitInput());
+        shell.addView(actions);return shell;
+    }
+
+    private void submitInput(){
+        String q=input.getText().toString().trim();if(q.isEmpty())return;
+        input.setText("");((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(input.getWindowToken(),0);
+        if(!hasStarted){hasStarted=true;for(int i=0;i<((LinearLayout)scroll.getChildAt(0)).getChildCount();i++){View child=((LinearLayout)scroll.getChildAt(0)).getChildAt(i);if(child!=messages&&child!=composer)child.setVisibility(View.GONE);}}
+        sendMessage(q);
+    }
+
+    private void startVoiceInput(){
+        try{
+            Intent intent=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE,java.util.Locale.getDefault());
+            intent.putExtra(RecognizerIntent.EXTRA_PROMPT,"Speak your question");
+            startActivityForResult(intent,VOICE_REQUEST);
+        }catch(Exception e){toast("Voice input is not available on this device.");}
+    }
+    @Override protected void onActivityResult(int requestCode,int resultCode,Intent data){
+        super.onActivityResult(requestCode,resultCode,data);
+        if(requestCode==VOICE_REQUEST&&resultCode==RESULT_OK&&data!=null){
+            ArrayList<String> results=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);
+            if(results!=null&&!results.isEmpty()){input.setText(results.get(0));input.setSelection(input.length());}
+        }
+    }
+    private void speakLastAnswer(){
+        for(int i=conversation.size()-1;i>=0;i--){JSONObject m=conversation.get(i);if("model".equals(m.optString("role"))){if(ttsReady)tts.speak(m.optString("text"),TextToSpeech.QUEUE_FLUSH,null,"jdps-answer");else toast("Voice is getting ready.");return;}}
+        toast("Ask a question first.");
+    }
+    private void resetChat(){conversation.clear();messages.removeAllViews();hasStarted=false;LinearLayout content=(LinearLayout)scroll.getChildAt(0);for(int i=0;i<content.getChildCount();i++)content.getChildAt(i).setVisibility(View.VISIBLE);addBubble("Hello! I am your JDPS AI Assistant. Ask me anything about your studies.",false);}
+
+    private void sendMessage(String q){
+        addBubble(q,true);try{JSONObject u=new JSONObject();u.put("role","user");u.put("text",q);conversation.add(u);}catch(Exception ignored){}
+        ProgressBar progress=new ProgressBar(this);messages.addView(progress,params(36,36));
+        new Thread(()->{
             String answer;
-            try {
-                JSONObject payload=new JSONObject(); payload.put("role",role);
-                if ("student".equals(role)) { payload.put("className",studentClass); payload.put("studentName",studentName); payload.put("rollNumber",roll); }
-                else payload.put("sessionToken",sessionToken);
-                JSONArray history=new JSONArray(); for(JSONObject item:conversation) history.put(item);
-                payload.put("messages",history);
-                HttpURLConnection c=(HttpURLConnection)new URL(ENDPOINT).openConnection();
-                c.setRequestMethod("POST"); c.setConnectTimeout(20000); c.setReadTimeout(60000);
-                c.setDoOutput(true); c.setRequestProperty("Content-Type","application/json; charset=UTF-8");
+            try{
+                JSONObject payload=new JSONObject();payload.put("role",role);
+                if("student".equals(role)){payload.put("className",studentClass);payload.put("studentName",studentName);payload.put("rollNumber",roll);}else payload.put("sessionToken",sessionToken);
+                JSONArray history=new JSONArray();for(JSONObject item:conversation)history.put(item);payload.put("messages",history);
+                HttpURLConnection c=(HttpURLConnection)new URL(ENDPOINT).openConnection();c.setRequestMethod("POST");c.setConnectTimeout(20000);c.setReadTimeout(60000);c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json; charset=UTF-8");
                 try(OutputStream os=c.getOutputStream()){os.write(payload.toString().getBytes(StandardCharsets.UTF_8));}
-                InputStream is=(c.getResponseCode()<400)?c.getInputStream():c.getErrorStream();
-                ByteArrayOutputStream out=new ByteArrayOutputStream(); byte[] buf=new byte[4096]; int n; while((n=is.read(buf))!=-1)out.write(buf,0,n);
-                JSONObject result=new JSONObject(out.toString("UTF-8"));
-                if(c.getResponseCode()>=400) throw new Exception(result.optString("error","AI service unavailable"));
-                answer=result.optString("text","I could not generate a response.");
-                JSONObject model=new JSONObject(); model.put("role","model"); model.put("text",answer); conversation.add(model);
-                c.disconnect();
-            } catch(Exception e) { answer="Sorry, AI is temporarily unavailable. "+e.getMessage(); }
-            final String reply=answer;
-            runOnUiThread(() -> { messages.removeView(progress); addBubble(reply,false); });
+                int code=c.getResponseCode();InputStream is=code<400?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=is.read(buf))!=-1)out.write(buf,0,n);
+                JSONObject result=new JSONObject(out.toString("UTF-8"));if(code>=400)throw new Exception(result.optString("error","AI service unavailable"));
+                answer=result.optString("text","I could not generate a response.");JSONObject model=new JSONObject();model.put("role","model");model.put("text",answer);conversation.add(model);c.disconnect();
+            }catch(Exception e){answer="Sorry, AI is temporarily unavailable. "+e.getMessage();}
+            final String reply=answer;runOnUiThread(()->{messages.removeView(progress);addBubble(reply,false);});
         }).start();
     }
-
-    private void addBubble(String value, boolean mine) {
-        TextView t=text(value,15,white,false); t.setPadding(14,11,14,11);
-        android.graphics.drawable.GradientDrawable d=new android.graphics.drawable.GradientDrawable();
-        d.setColor(mine?Color.rgb(91,65,48):Color.rgb(52,54,56)); d.setCornerRadius(22); t.setBackground(d);
-        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2); p.setMargins(0,6,0,6); messages.addView(t,p);
+    private void addBubble(String value,boolean mine){
+        TextView t=text(value,15,white,false);t.setPadding(dp(15),dp(12),dp(15),dp(12));t.setBackground(round(mine?Color.rgb(78,62,52):panel,20));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(6),0,dp(6));messages.addView(t,p);
+        if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
+    private GradientDrawable round(int color,int radius){GradientDrawable d=new GradientDrawable();d.setColor(color);d.setCornerRadius(dp(radius));d.setStroke(dp(1),Color.rgb(62,67,78));return d;}
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
     private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
     private LinearLayout.LayoutParams params(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
-    private TextView text(String s,int z,int c,boolean b){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);if(b)t.setTypeface(null,1);return t;}
-    private TextView addText(LinearLayout p,String s,int z,int c,boolean b){TextView t=text(s,z,c,b);t.setPadding(0,10,0,10);p.addView(t);return t;}
-    private Button button(String s){Button b=new Button(this);b.setText(s);b.setTextColor(white);b.setAllCaps(false);b.setBackgroundColor(accent);return b;}
+    private TextView text(String s,int z,int c,boolean b){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);if(b)t.setTypeface(null,Typeface.BOLD);return t;}
+    private TextView addText(LinearLayout p,String s,int z,int c,boolean b){TextView t=text(s,z,c,b);t.setPadding(0,dp(10),0,dp(10));p.addView(t);return t;}
+    private Button button(String s){Button b=new Button(this);b.setText(s);b.setTextColor(white);b.setAllCaps(false);b.setBackground(round(accent,16));return b;}
     private void toast(String s){Toast.makeText(this,s,Toast.LENGTH_LONG).show();}
-    @Override protected void onDestroy(){conversation.clear(); verified=false; super.onDestroy();}
+    @Override protected void onDestroy(){conversation.clear();if(tts!=null){tts.stop();tts.shutdown();}super.onDestroy();}
 }
