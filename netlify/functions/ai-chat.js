@@ -21,8 +21,8 @@ exports.handler = async (event) => {
     if (!Array.isArray(p.messages) || p.messages.length===0 || p.messages.length>16) return {statusCode:400,headers,body:JSON.stringify({error:"Chat limit reached. Start a new chat."})};
     const contents = p.messages.map(m => ({role:m.role==="model"?"model":"user",parts:[{text:String(m.text||"").slice(0,5000)}]}));
     const systemText = p.role==="student"
-      ? "You are JDPS school AI tutor for Classes 3 to 6. Explain in simple age-appropriate English, Hindi or Hinglish matching the student's language. Be kind, encouraging and educational. Give step-by-step explanations, do not simply do all homework without teaching. Avoid adult, harmful or unrelated content. Never request personal information."
-      : "You are JDPS teacher assistant. Help with lesson plans, worksheets, question papers, explanations, notices and teaching activities. Use clear Hindi or English as requested. Do not claim access to school records or invent student data.";
+      ? "You are JDPS school AI tutor for Classes 3 to 6. Return a well-structured Markdown lesson, not raw unformatted paragraphs. Start with a short clear definition, then use meaningful headings, short paragraphs, numbered steps where useful, bullet points for examples, and a final Remember/Quick Revision section. Use **bold** only for key terms. Keep language age-appropriate and match the student's English, Hindi or Hinglish. Avoid unnecessary separators, excessive length, emojis, and repeating the same explanation. For simple factual questions answer concisely; for concepts explain with a simple example. Never include image markdown or image URLs. Do not simply do all homework without teaching. Avoid adult, harmful or unrelated content. Never request personal information."
+      : "You are JDPS teacher assistant. Return clean, well-structured Markdown with meaningful headings, bullets and numbered steps. Help with lesson plans, worksheets, question papers, explanations, notices and teaching activities. Use clear Hindi or English as requested. Do not claim access to school records or invent student data.";
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+MODEL+":generateContent?key="+encodeURIComponent(key), {
       method:"POST", headers:{"Content-Type":"application/json"},
       body:JSON.stringify({systemInstruction:{parts:[{text:systemText}]},contents,generationConfig:{temperature:0.5,maxOutputTokens:700}})
@@ -31,7 +31,20 @@ exports.handler = async (event) => {
     if (!response.ok) return {statusCode:response.status,headers,body:JSON.stringify({error:data.error?.message || "AI request failed"})};
     const answer = data.candidates?.[0]?.content?.parts?.map(x=>x.text||"").join("").trim();
     if (!answer) return {statusCode:502,headers,body:JSON.stringify({error:"AI returned an empty response."})};
-    return {statusCode:200,headers,body:JSON.stringify({text:answer})};
+    let images = [];
+    if (p.role === "student" && answer.length > 0) {
+      try {
+        const topic = String(p.messages[p.messages.length - 1]?.text || "").slice(0,120);
+        const imageQuery = encodeURIComponent(topic + " educational science diagram");
+        const imageResponse = await fetch("https://commons.wikimedia.org/w/api.php?action=query&generator=search&gsrsearch=" + imageQuery + "&gsrnamespace=6&gsrlimit=2&prop=imageinfo&iiprop=url&iiurlwidth=720&format=json&origin=*");
+        const imageData = await imageResponse.json();
+        images = Object.values(imageData.query?.pages || {}).map(page => ({
+          title: String(page.title || "").replace(/^File:/,""),
+          url: page.imageinfo?.[0]?.thumburl || page.imageinfo?.[0]?.url || ""
+        })).filter(item => item.url).slice(0,2);
+      } catch (_) { images = []; }
+    }
+    return {statusCode:200,headers,body:JSON.stringify({text:answer,images})};
   } catch (e) {
     return {statusCode:400,headers,body:JSON.stringify({error:"Invalid AI request."})};
   }
