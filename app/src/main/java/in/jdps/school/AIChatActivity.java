@@ -98,7 +98,7 @@ public class AIChatActivity extends Activity {
         root = column(); root.setBackgroundColor(bg);
         LinearLayout header = row(); header.setPadding(16,12,16,12);
         LinearLayout titles = column(); titles.addView(text("JDPS AI Assistant",20,white,true));
-        titles.addView(text("studentClass.isEmpty() ? \"Teacher access\" : studentClass + \" • \" + studentName",12,Color.LTGRAY,false));
+        titles.addView(text("teacher".equals(role) ? "Teacher access" : studentClass + " • " + studentName,12,Color.LTGRAY,false));
         header.addView(titles,new LinearLayout.LayoutParams(0,-2,1));
         Button clear = button("New chat"); header.addView(clear,params(100,42));
         clear.setOnClickListener(v -> { conversation.clear(); messages.removeAllViews(); addBubble("Hello! Ask me anything about your studies.", false); });
@@ -151,7 +151,8 @@ public class AIChatActivity extends Activity {
     }
     private LinearLayout column(){LinearLayout l=new LinearLayout(this);l.setOrientation(1);return l;}
     private LinearLayout row(){LinearLayout l=new LinearLayout(this);l.setOrientation(0);l.setGravity(Gravity.CENTER_VERTICAL);return l;}
-    private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}\n    private LinearLayout.LayoutParams params(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
+    private int dp(int v){return (int)(v*getResources().getDisplayMetrics().density+0.5f);}
+    private LinearLayout.LayoutParams params(int w,int h){return new LinearLayout.LayoutParams(w<0?w:dp(w),h<0?h:dp(h));}
     private TextView text(String s,int z,int c,boolean b){TextView t=new TextView(this);t.setText(s);t.setTextSize(z);t.setTextColor(c);if(b)t.setTypeface(null,1);return t;}
     private TextView addText(LinearLayout p,String s,int z,int c,boolean b){TextView t=text(s,z,c,b);t.setPadding(0,10,0,10);p.addView(t);return t;}
     private Button button(String s){Button b=new Button(this);b.setText(s);b.setTextColor(white);b.setAllCaps(false);b.setBackgroundColor(accent);return b;}
