@@ -47,10 +47,10 @@ public class AIChatActivity extends Activity {
         addText(root,"Only students of Classes 3 to 6 can use AI Help.",14,white,false);
         Spinner classes = new Spinner(this);
         String[] classOptions = {"Select class","Class 3","Class 4","Class 5","Class 6"};
-        classes.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,classOptions)); root.addView(classes,params(-1,52));
+        classes.setAdapter(spinnerAdapter(classOptions)); classes.setBackground(round(panel,14)); root.addView(classes,params(-1,56));
         Spinner names = new Spinner(this); names.setEnabled(false);
-        names.setAdapter(new ArrayAdapter<String>(this,android.R.layout.simple_spinner_dropdown_item,new String[]{"Select your name"})); root.addView(names,params(-1,52));
-        EditText rollInput = new EditText(this); rollInput.setSingleLine(true); rollInput.setInputType(2); rollInput.setHint("Enter your roll number"); root.addView(rollInput,params(-1,54));
+        names.setAdapter(spinnerAdapter(new String[]{"Select your name"})); names.setBackground(round(panel,14)); root.addView(names,params(-1,56));
+        EditText rollInput = new EditText(this); rollInput.setSingleLine(true); rollInput.setInputType(2); rollInput.setTextColor(white); rollInput.setHintTextColor(Color.rgb(174,180,190)); rollInput.setHint("Enter your roll number"); rollInput.setPadding(dp(16),0,dp(16),0); rollInput.setBackground(round(panel,14)); root.addView(rollInput,params(-1,56));
         Button verify=button("Verify & Open AI Help"); root.addView(verify,params(-1,52));
         verify.setOnClickListener(v -> {
             if(classes.getSelectedItemPosition()==0 || names.getSelectedItemPosition()==0 || rollInput.getText().toString().trim().isEmpty()){toast("Please select class, name and enter roll number.");return;}
@@ -63,10 +63,26 @@ public class AIChatActivity extends Activity {
             public void onItemSelected(AdapterView<?> p,View v,int pos,long id){
                 if(pos==0){names.setEnabled(false);return;}
                 ArrayList<String> choices=new ArrayList<>();choices.add("Select your name");choices.addAll(rosterNames(classOptions[pos]));
-                names.setAdapter(new ArrayAdapter<String>(AIChatActivity.this,android.R.layout.simple_spinner_dropdown_item,choices));names.setEnabled(true);
+                names.setAdapter(spinnerAdapter(choices.toArray(new String[0])));names.setEnabled(true);
             }
         });
         setContentView(root);
+    }
+
+    private ArrayAdapter<String> spinnerAdapter(String[] values) {
+        return new ArrayAdapter<String>(this, android.R.layout.simple_spinner_item, values) {
+            @Override public View getView(int position, View convertView, android.view.ViewGroup parent) {
+                TextView v = (TextView) super.getView(position, convertView, parent);
+                v.setTextColor(white); v.setTextSize(16); v.setPadding(dp(14), dp(10), dp(14), dp(10));
+                return v;
+            }
+            @Override public View getDropDownView(int position, View convertView, android.view.ViewGroup parent) {
+                TextView v = (TextView) super.getDropDownView(position, convertView, parent);
+                v.setTextColor(white); v.setTextSize(16); v.setPadding(dp(16), dp(14), dp(16), dp(14));
+                v.setBackgroundColor(panel);
+                return v;
+            }
+        };
     }
 
     private ArrayList<String> rosterNames(String cls){
