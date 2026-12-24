@@ -11,6 +11,8 @@ import android.graphics.drawable.GradientDrawable;
 import android.view.*;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
 import org.json.*;
 import java.io.*;
 import java.net.*;
@@ -172,6 +174,7 @@ public class AIChatActivity extends Activity {
         ProgressBar progress=new ProgressBar(this);messages.addView(progress,params(36,36));
         new Thread(()->{
             String answer;
+            JSONArray answerImages = new JSONArray();
             try{
                 JSONObject payload=new JSONObject();payload.put("role",role);
                 if("student".equals(role)){payload.put("className",studentClass);payload.put("studentName",studentName);payload.put("rollNumber",roll);}else payload.put("sessionToken",sessionToken);
@@ -180,11 +183,55 @@ public class AIChatActivity extends Activity {
                 try(OutputStream os=c.getOutputStream()){os.write(payload.toString().getBytes(StandardCharsets.UTF_8));}
                 int code=c.getResponseCode();InputStream is=code<400?c.getInputStream():c.getErrorStream();ByteArrayOutputStream out=new ByteArrayOutputStream();byte[] buf=new byte[4096];int n;while((n=is.read(buf))!=-1)out.write(buf,0,n);
                 JSONObject result=new JSONObject(out.toString("UTF-8"));if(code>=400)throw new Exception(result.optString("error","AI service unavailable"));
-                answer=result.optString("text","I could not generate a response.");JSONObject model=new JSONObject();model.put("role","model");model.put("text",answer);conversation.add(model);c.disconnect();
+                answer=result.optString("text","I could not generate a response."); answerImages=result.optJSONArray("images")==null?new JSONArray():result.optJSONArray("images"); JSONObject model=new JSONObject();model.put("role","model");model.put("text",answer);conversation.add(model);c.disconnect();
             }catch(Exception e){answer="Sorry, AI is temporarily unavailable. "+e.getMessage();}
-            final String reply=answer;runOnUiThread(()->{messages.removeView(progress);addBubble(reply,false);});
+            final String reply=answer; final JSONArray imgs=answerImages; runOnUiThread(()->{messages.removeView(progress);addAssistantBubble(reply,imgs);});
         }).start();
     }
+    private void addAssistantBubble(String markdown, JSONArray images) {
+        WebView view = new WebView(this);
+        view.setBackgroundColor(Color.TRANSPARENT);
+        view.getSettings().setJavaScriptEnabled(false);
+        view.getSettings().setLoadsImagesAutomatically(true);
+        view.setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView web, String url) {
+                web.evaluateJavascript("(function(){return Math.max(document.body.scrollHeight,document.documentElement.scrollHeight);})()", value -> {
+                    try {
+                        int height = (int)(Double.parseDouble(value.replace("\"","")) * getResources().getDisplayMetrics().density);
+                        web.setLayoutParams(new LinearLayout.LayoutParams(-1, Math.max(dp(180), height + dp(20))));
+                    } catch(Exception ignored) {}
+                });
+            }
+        });
+        StringBuilder html = new StringBuilder("<html><head><meta name='viewport' content='width=device-width, initial-scale=1'><style>body{background:#22262f;color:#ffffff;font-family:Arial,sans-serif;font-size:16px;line-height:1.48;margin:0;padding:16px}h1{font-size:23px;color:#ff9a5c;margin:4px 0 12px}h2{font-size:20px;color:#ffad78;margin:18px 0 8px}h3{font-size:17px;color:#ffd0ad;margin:15px 0 6px}p{margin:8px 0 12px}ul,ol{padding-left:23px}li{margin:5px 0}strong{color:#ffffff}img{width:100%;height:auto;max-height:260px;object-fit:contain;border-radius:12px;margin:8px 0}.caption{font-size:12px;color:#c4c8d0;margin:0 0 10px}</style></head><body>");
+        html.append(markdownToHtml(markdown));
+        for(int i=0;i<images.length();i++){
+            JSONObject image=images.optJSONObject(i); if(image==null)continue;
+            String url=image.optString("url",""); if(!url.startsWith("https://"))continue;
+            html.append("<img src='").append(url.replace("&","&amp;").replace("'","&#39;")).append("'/><div class='caption'>").append(escapeHtml(image.optString("title","Educational image"))).append("</div>");
+        }
+        html.append("</body></html>");
+        view.loadDataWithBaseURL("https://commons.wikimedia.org/",html.toString(),"text/html","UTF-8",null);
+        view.setBackground(round(panel,20));
+        LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,dp(360));p.setMargins(0,dp(6),0,dp(6));messages.addView(view,p);
+        if(scroll!=null)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+
+    private String markdownToHtml(String text) {
+        String s=escapeHtml(text==null?"":text).replace("\r","");
+        s=s.replaceAll("(?m)^### (.+)$","<h3>$1</h3>").replaceAll("(?m)^## (.+)$","<h2>$1</h2>").replaceAll("(?m)^# (.+)$","<h1>$1</h1>");
+        s=s.replaceAll("\\*\\*(.+?)\\*\\*","<strong>$1</strong>").replaceAll("\\*(.+?)\\*","<em>$1</em>");
+        String[] lines=s.split("\n"); StringBuilder out=new StringBuilder(); boolean ul=false,ol=false;
+        for(String line:lines){
+            String t=line.trim();
+            if(t.matches("^[-*] .+")){if(!ul){if(ol){out.append("</ol>");ol=false;}out.append("<ul>");ul=true;}out.append("<li>").append(t.substring(2)).append("</li>");}
+            else if(t.matches("^\\d+[.)] .+")){if(!ol){if(ul){out.append("</ul>");ul=false;}out.append("<ol>");ol=true;}out.append("<li>").append(t.replaceFirst("^\\d+[.)] ","")).append("</li>");}
+            else {if(ul){out.append("</ul>");ul=false;}if(ol){out.append("</ol>");ol=false;}if(t.startsWith("<h"))out.append(t);else if(!t.isEmpty()&&!t.matches("[-—_]{2,}"))out.append("<p>").append(t).append("</p>");}
+        }
+        if(ul)out.append("</ul>");if(ol)out.append("</ol>");return out.toString();
+    }
+    private String escapeHtml(String s){return s.replace("&","&amp;").replace("<","&lt;").replace(">","&gt;").replace("\"","&quot;").replace("'","&#39;");}
+
     private void addBubble(String value,boolean mine){
         TextView t=text(value,15,white,false);t.setPadding(dp(15),dp(12),dp(15),dp(12));t.setBackground(round(mine?Color.rgb(78,62,52):panel,20));
         LinearLayout.LayoutParams p=new LinearLayout.LayoutParams(-1,-2);p.setMargins(0,dp(6),0,dp(6));messages.addView(t,p);
