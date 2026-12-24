@@ -242,6 +242,13 @@ private boolean navigatingBack = false;
         publicTile(options, "📸", "Submit Homework", "Upload notebook photos", () -> studentHomeworkPage());
         publicTile(options, "🎥", "Online Classes", "View and join your class", () -> showOnlineClasses());
         page.addView(options);
+        LinearLayout aiRow = row();
+        publicTile(aiRow, "✨", "AI Help", "For Classes 3 to 6 • Ask doubts", () -> {
+            Intent ai = new Intent(this, AIChatActivity.class);
+            ai.putExtra("role", "student");
+            startActivity(ai);
+        });
+        page.addView(aiRow);
 
         setContentView(page);
     }
@@ -901,6 +908,15 @@ private boolean navigatingBack = false;
         dashboardTile(services, "📚", "Homework Review", "Review student submissions", () -> loadHomeworkSubmissions());
         dashboardTile(services, "🗓️", "Schedule Online Class", "Create a new class meeting", () -> showAddMeetingLinks());
         body.addView(services);
+        LinearLayout aiServices = row();
+        dashboardTile(aiServices, "✨", "AI Help", "Lesson plans, worksheets & question papers", () -> {
+            Intent ai = new Intent(this, AIChatActivity.class);
+            ai.putExtra("role", "teacher");
+            ai.putExtra("sessionToken", staffSessionToken);
+            ai.putExtra("displayName", staffDisplayName);
+            startActivity(ai);
+        });
+        body.addView(aiServices);
 
         Button printStudents = button("📊  Print Students Details  •  Excel");
         LinearLayout.LayoutParams printLp = lp(-1, 50);
